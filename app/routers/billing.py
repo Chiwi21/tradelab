@@ -10,6 +10,7 @@ from app.dependencies import get_billing_service
 from app.flash import flash
 from app.models import User
 from app.repositories.protocols import InvoiceFilters
+from app.routers.params import optional_int
 from app.schemas import InvoiceCreate, InvoiceOut, PaymentCreate, PaymentOut
 from app.security import require_admin
 from app.services.billing_service import BillingService
@@ -82,12 +83,12 @@ def list_invoices(
     request: Request,
     q: str = "",
     status_filter: str = "",
-    operation_id: int | None = None,
+    operation_id: str = "",
     user: User = Depends(require_admin),
     service: BillingService = Depends(get_billing_service),
 ):
     invoices = service.list(
-        InvoiceFilters(q=q, status=status_filter, operation_id=operation_id)
+        InvoiceFilters(q=q, status=status_filter, operation_id=optional_int(operation_id))
     )
     return templates.TemplateResponse(
         request,
@@ -105,7 +106,7 @@ def list_invoices(
 @router.get("/invoices/new")
 def new_invoice_form(
     request: Request,
-    operation_id: int | None = None,
+    operation_id: str = "",
     user: User = Depends(require_admin),
     service: BillingService = Depends(get_billing_service),
 ):
@@ -233,12 +234,12 @@ def delete_invoice(
 def api_list_invoices(
     q: str = "",
     status_filter: str = "",
-    operation_id: int | None = None,
+    operation_id: str = "",
     user: User = Depends(require_admin),
     service: BillingService = Depends(get_billing_service),
 ):
     invoices = service.list(
-        InvoiceFilters(q=q, status=status_filter, operation_id=operation_id)
+        InvoiceFilters(q=q, status=status_filter, operation_id=optional_int(operation_id))
     )
     return [_invoice_out(invoice) for invoice in invoices]
 

@@ -12,6 +12,7 @@ from app.database import get_db
 from app.dependencies import get_audit_service
 from app.flash import flash
 from app.models import User, UserEmail
+from app.routers.params import optional_int
 from app.schemas.auth import UserOut
 from app.security import get_current_user, hash_password, require_login, verify_password
 from app.services.audit_service import AuditService
@@ -25,13 +26,15 @@ router = APIRouter(tags=["auth"])
 @router.get("/login")
 def login_form(
     request: Request,
-    registered: int = 0,
+    registered: str = "",
     user: User | None = Depends(get_current_user),
 ):
     if user is not None:
         return RedirectResponse("/dashboard", status_code=status.HTTP_303_SEE_OTHER)
     return templates.TemplateResponse(
-        request, "auth/login.html", {"user": None, "registered": registered}
+        request,
+        "auth/login.html",
+        {"user": None, "registered": optional_int(registered) or 0},
     )
 
 

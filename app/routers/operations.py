@@ -15,6 +15,7 @@ from app.dependencies import (
 from app.flash import flash
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.routers.params import optional_int
 from app.routers.planning import parse_profile, save_profile, detail_context
 from app.core.regulatory import CATEGORY_LABELS
 from app.models import User
@@ -52,12 +53,6 @@ FORM_FIELDS = (
 )
 
 
-def _optional_int(value: str | None) -> int | None:
-    if value in (None, ""):
-        return None
-    return int(value)
-
-
 def _form_values(form) -> dict:
     return {field: form.get(field, "") or "" for field in FORM_FIELDS}
 
@@ -66,13 +61,13 @@ def _operation_create(form) -> OperationCreate:
     operation_date = form.get("operation_date") or date.today().isoformat()
     return OperationCreate(
         type=form.get("type", ""),
-        company_id=_optional_int(form.get("company_id")),
-        user_id=_optional_int(form.get("user_id")),
+        company_id=optional_int(form.get("company_id")),
+        user_id=optional_int(form.get("user_id")),
         operation_date=date.fromisoformat(operation_date),
-        origin_port_id=_optional_int(form.get("origin_port_id")),
-        destination_port_id=_optional_int(form.get("destination_port_id")),
-        currency_id=_optional_int(form.get("currency_id")),
-        incoterm_id=_optional_int(form.get("incoterm_id")),
+        origin_port_id=optional_int(form.get("origin_port_id")),
+        destination_port_id=optional_int(form.get("destination_port_id")),
+        currency_id=optional_int(form.get("currency_id")),
+        incoterm_id=optional_int(form.get("incoterm_id")),
         status=form.get("status") or "PENDING",
         notes=form.get("notes") or None,
         items=[],
@@ -83,13 +78,13 @@ def _operation_update(form) -> OperationUpdate:
     operation_date = form.get("operation_date") or date.today().isoformat()
     return OperationUpdate(
         type=form.get("type", ""),
-        company_id=_optional_int(form.get("company_id")),
-        user_id=_optional_int(form.get("user_id")),
+        company_id=optional_int(form.get("company_id")),
+        user_id=optional_int(form.get("user_id")),
         operation_date=date.fromisoformat(operation_date),
-        origin_port_id=_optional_int(form.get("origin_port_id")),
-        destination_port_id=_optional_int(form.get("destination_port_id")),
-        currency_id=_optional_int(form.get("currency_id")),
-        incoterm_id=_optional_int(form.get("incoterm_id")),
+        origin_port_id=optional_int(form.get("origin_port_id")),
+        destination_port_id=optional_int(form.get("destination_port_id")),
+        currency_id=optional_int(form.get("currency_id")),
+        incoterm_id=optional_int(form.get("incoterm_id")),
         status=form.get("status") or "PENDING",
         notes=form.get("notes") or None,
     )
@@ -177,16 +172,19 @@ def list_operations(
     q: str = "",
     status_filter: str = Query("", alias="status"),
     type_filter: str = Query("", alias="type"),
-    company_id: int | None = None,
+    company_id: str = "",
     user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
 ):
-    if user.role == ROLE_ADMIN:
-        operations = service.list(
-            OperationFilters(q=q, status=status_filter, type=type_filter, company_id=company_id)
-        )
-    else:
-        operations = service.list_for_user(user.id)
+    is_admin = user.role == ROLE_ADMIN
+    filters = OperationFilters(
+        q=q,
+        status=status_filter,
+        type=type_filter,
+        company_id=optional_int(company_id) if is_admin else None,
+        user_id=None if is_admin else user.id,
+    )
+    operations = service.list(filters)
     return templates.TemplateResponse(
         request,
         "operations/list.html",
@@ -198,7 +196,7 @@ def list_operations(
             "status_filter": status_filter,
             "type_filter": type_filter,
             "company_id": company_id or "",
-            "is_admin": user.role == ROLE_ADMIN,
+            "is_admin": is_admin,
         },
     )
 
@@ -423,10 +421,13 @@ def api_list_operations(
     user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
 ):
-    if user.role == ROLE_ADMIN:
-        operations = service.list(OperationFilters(q=q, status=status_filter, type=type_filter))
-    else:
-        operations = service.list_for_user(user.id)
+    filters = OperationFilters(
+        q=q,
+        status=status_filter,
+        type=type_filter,
+        user_id=None if user.role == ROLE_ADMIN else user.id,
+    )
+    operations = service.list(filters)
     return [_operation_out(operation) for operation in operations]
 
 

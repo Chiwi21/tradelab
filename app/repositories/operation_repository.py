@@ -83,6 +83,8 @@ class SqlAlchemyOperationRepository:
                 stmt = stmt.where(Operation.type == filters.type)
             if filters.company_id:
                 stmt = stmt.where(Operation.company_id == filters.company_id)
+            if filters.user_id:
+                stmt = stmt.where(Operation.user_id == filters.user_id)
         stmt = stmt.order_by(Operation.id.desc())
         return self.db.scalars(stmt).unique().all()
 

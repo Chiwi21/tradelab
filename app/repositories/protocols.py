@@ -51,6 +51,7 @@ class OperationFilters:
     status: str = ""
     type: str = ""
     company_id: int | None = None
+    user_id: int | None = None
 
 
 @dataclass

@@ -10,6 +10,7 @@ from app.dependencies import get_document_service
 from app.flash import flash
 from app.models import User
 from app.repositories.protocols import DocumentFilters
+from app.routers.params import optional_int
 from app.schemas import DocumentCreate, DocumentOut, DocumentUpdate
 from app.security import require_admin
 from app.services.document_service import DocumentService
@@ -70,12 +71,12 @@ def list_documents(
     request: Request,
     q: str = "",
     status_filter: str = "",
-    operation_id: int | None = None,
+    operation_id: str = "",
     user: User = Depends(require_admin),
     service: DocumentService = Depends(get_document_service),
 ):
     documents = service.list(
-        DocumentFilters(q=q, status=status_filter, operation_id=operation_id)
+        DocumentFilters(q=q, status=status_filter, operation_id=optional_int(operation_id))
     )
     return templates.TemplateResponse(
         request,
@@ -93,7 +94,7 @@ def list_documents(
 @router.get("/documents/new")
 def new_document_form(
     request: Request,
-    operation_id: int | None = None,
+    operation_id: str = "",
     user: User = Depends(require_admin),
     service: DocumentService = Depends(get_document_service),
 ):
@@ -234,12 +235,12 @@ def delete_document(
 def api_list_documents(
     q: str = "",
     status_filter: str = "",
-    operation_id: int | None = None,
+    operation_id: str = "",
     user: User = Depends(require_admin),
     service: DocumentService = Depends(get_document_service),
 ):
     documents = service.list(
-        DocumentFilters(q=q, status=status_filter, operation_id=operation_id)
+        DocumentFilters(q=q, status=status_filter, operation_id=optional_int(operation_id))
     )
     return [_document_out(document) for document in documents]
 

@@ -9,6 +9,7 @@ from pydantic import ValidationError as PydanticValidationError
 from app.dependencies import get_logistics_service
 from app.flash import flash
 from app.models import User
+from app.routers.params import optional_int
 from app.schemas import ShipmentCreate, ShipmentOut, ShipmentUpdate
 from app.security import require_admin
 from app.services.errors import NotFoundError, ValidationError
@@ -23,7 +24,7 @@ def _date_or_none(value: str | None):
 
 
 def _int_or_none(value: str | None):
-    return int(value) if value else None
+    return optional_int(value)
 
 
 def _shipment_out(shipment) -> ShipmentOut:
@@ -86,7 +87,7 @@ def list_shipments(
 @router.get("/shipments/new")
 def new_shipment_form(
     request: Request,
-    operation_id: int | None = None,
+    operation_id: str = "",
     user: User = Depends(require_admin),
     service: LogisticsService = Depends(get_logistics_service),
 ):
