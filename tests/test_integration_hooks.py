@@ -206,6 +206,9 @@ class ModuleIntegrationTests(unittest.TestCase):
             db.close()
 
         self._login("admin", "admin123")
+        inbox = self.client.get("/admin/soporte")
+        self.assertEqual(inbox.status_code, 200, inbox.text)
+        self.assertIn("Marcar resuelta", inbox.text)
         closed = self.client.post(f"/admin/soporte/{ticket_id}/close")
         self.assertEqual(closed.status_code, 303, closed.text)
 
