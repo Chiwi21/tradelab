@@ -100,7 +100,12 @@ class SqlAlchemyOperationRepository:
         stmt = select(Operation).where(Operation.code == code)
         return self.db.scalars(stmt).first()
 
-    def create(self, data: OperationCreate, changed_by_id: int | None = None) -> Operation:
+    def create(
+        self,
+        data: OperationCreate,
+        changed_by_id: int | None = None,
+        commit: bool = True,
+    ) -> Operation:
         operation = Operation(
             code=f"TMP-{uuid4().hex[:12]}",
             type=data.type,
@@ -140,11 +145,18 @@ class SqlAlchemyOperationRepository:
                 note="Operación creada",
             )
         )
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
         return self.get(operation.id) or operation
 
     def update(
-        self, operation_id: int, data: OperationUpdate, changed_by_id: int | None = None
+        self,
+        operation_id: int,
+        data: OperationUpdate,
+        changed_by_id: int | None = None,
+        commit: bool = True,
     ) -> Operation:
         operation = self.db.get(Operation, operation_id)
         if operation is None:
@@ -185,17 +197,25 @@ class SqlAlchemyOperationRepository:
                         subtotal=money(item_data.quantity * item_data.unit_price),
                     )
                 )
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
         return self.get(operation.id) or operation
 
-    def delete(self, operation_id: int) -> None:
+    def delete(self, operation_id: int, commit: bool = True) -> None:
         operation = self.db.get(Operation, operation_id)
         if operation is None:
             raise ValueError("Operación no encontrada.")
         self.db.delete(operation)
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
 
-    def add_item(self, operation_id: int, data: OperationItemCreate) -> OperationItem:
+    def add_item(
+        self, operation_id: int, data: OperationItemCreate, commit: bool = True
+    ) -> OperationItem:
         operation = self.db.get(Operation, operation_id)
         if operation is None:
             raise ValueError("Operación no encontrada.")
@@ -211,16 +231,22 @@ class SqlAlchemyOperationRepository:
             subtotal=money(data.quantity * data.unit_price),
         )
         self.db.add(item)
-        self.db.commit()
-        self.db.refresh(item)
+        if commit:
+            self.db.commit()
+            self.db.refresh(item)
+        else:
+            self.db.flush()
         return item
 
-    def remove_item(self, operation_id: int, item_id: int) -> None:
+    def remove_item(self, operation_id: int, item_id: int, commit: bool = True) -> None:
         item = self.db.get(OperationItem, item_id)
         if item is None or item.operation_id != operation_id:
             raise ValueError("Ítem no encontrado.")
         self.db.delete(item)
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
 
     def change_status(
         self,
@@ -228,6 +254,7 @@ class SqlAlchemyOperationRepository:
         new_status: str,
         changed_by_id: int | None,
         note: str | None = None,
+        commit: bool = True,
     ) -> Operation:
         operation = self.db.get(Operation, operation_id)
         if operation is None:
@@ -235,8 +262,17 @@ class SqlAlchemyOperationRepository:
         if operation.status != new_status:
             self._add_status_history(operation, new_status, changed_by_id, note)
             operation.status = new_status
-            self.db.commit()
+            if commit:
+                self.db.commit()
+            else:
+                self.db.flush()
         return self.get(operation.id) or operation
+
+    def commit(self) -> None:
+        self.db.commit()
+
+    def rollback(self) -> None:
+        self.db.rollback()
 
     def _add_status_history(
         self,

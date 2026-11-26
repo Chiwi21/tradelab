@@ -36,7 +36,7 @@ class SqlAlchemyLogisticsRepository:
             .options(*self._options())
         ).unique().first()
 
-    def create(self, data: ShipmentCreate) -> Shipment:
+    def create(self, data: ShipmentCreate, commit: bool = True) -> Shipment:
         if self.db.get(Operation, data.operation_id) is None:
             raise ValueError("Operación no encontrada.")
         if self.get_by_operation(data.operation_id) is not None:
@@ -45,23 +45,40 @@ class SqlAlchemyLogisticsRepository:
             raise ValueError("Transportista no encontrado.")
         shipment = Shipment(**data.model_dump())
         self.db.add(shipment)
-        self.db.commit()
-        self.db.refresh(shipment)
+        if commit:
+            self.db.commit()
+            self.db.refresh(shipment)
+        else:
+            self.db.flush()
         return shipment
 
-    def update(self, shipment_id: int, data: ShipmentUpdate) -> Shipment:
+    def update(
+        self, shipment_id: int, data: ShipmentUpdate, commit: bool = True
+    ) -> Shipment:
         shipment = self.db.get(Shipment, shipment_id)
         if shipment is None:
             raise ValueError("Embarque no encontrado.")
         for field in data.model_fields_set:
             setattr(shipment, field, getattr(data, field))
-        self.db.commit()
-        self.db.refresh(shipment)
+        if commit:
+            self.db.commit()
+            self.db.refresh(shipment)
+        else:
+            self.db.flush()
         return shipment
 
-    def delete(self, shipment_id: int) -> None:
+    def delete(self, shipment_id: int, commit: bool = True) -> None:
         shipment = self.db.get(Shipment, shipment_id)
         if shipment is None:
             raise ValueError("Embarque no encontrado.")
         self.db.delete(shipment)
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
+
+    def commit(self) -> None:
         self.db.commit()
+
+    def rollback(self) -> None:
+        self.db.rollback()

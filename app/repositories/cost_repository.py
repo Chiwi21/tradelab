@@ -31,6 +31,48 @@ class SqlAlchemyCostRepository:
             .options(self._options())
         ).unique().first()
 
+    def concept_by_code(self, code: str) -> CostConcept | None:
+        return self.db.scalars(
+            select(CostConcept).where(CostConcept.code == code)
+        ).first()
+
+    def create_with_items(
+        self,
+        operation_id: int,
+        name: str,
+        description: str | None,
+        lines,
+    ) -> CostScenario:
+        """Crea el escenario y todas sus líneas en una sola transacción."""
+        scenario = CostScenario(
+            operation_id=operation_id, name=name.strip(), description=description
+        )
+        self.db.add(scenario)
+        self.db.flush()
+        try:
+            for sort_order, (data, amount) in enumerate(lines):
+                concept = self.db.get(CostConcept, data.concept_id)
+                if concept is None:
+                    raise ValueError("Concepto de costo no encontrado.")
+                self.db.add(
+                    CostScenarioItem(
+                        scenario_id=scenario.id,
+                        concept_id=concept.id,
+                        description=data.description or concept.name,
+                        calculation_type=data.calculation_type,
+                        rate=data.rate,
+                        quantity=data.quantity,
+                        base_amount=data.base_amount,
+                        amount=amount,
+                        sort_order=sort_order,
+                    )
+                )
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        return self.get(scenario.id) or scenario
+
     def create(self, operation_id: int, name: str, description: str | None) -> CostScenario:
         scenario = CostScenario(
             operation_id=operation_id, name=name.strip(), description=description

@@ -1236,6 +1236,171 @@ textarea.form__input {
     font-weight: 600;
 }
 
+/* Expediente digital ------------------------------------------------------ */
+.dossier__header {
+    align-items: flex-start;
+}
+
+.dossier-next {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    padding: 1.1rem 1.2rem;
+    margin-bottom: 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--ink);
+}
+
+.dossier-next--danger {
+    border-left-color: var(--seal);
+}
+
+.dossier-next--warning {
+    border-left-color: var(--warn);
+}
+
+.dossier-next--success {
+    border-left-color: var(--ok);
+}
+
+.dossier-next--info {
+    border-left-color: var(--ink);
+}
+
+.dossier-next__eyebrow {
+    display: block;
+    margin-bottom: 0.15rem;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.dossier-next h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+}
+
+.dossier-next p {
+    max-width: 68ch;
+    margin: 0;
+    color: var(--muted);
+}
+
+.dossier-progress {
+    height: 7px;
+    margin-bottom: 1rem;
+    background: var(--paper-soft);
+    border: 1px solid var(--rule);
+}
+
+.dossier-progress__bar {
+    width: var(--progress, 0%);
+    height: 100%;
+    background: var(--ink);
+    transition: width 0.25s ease;
+}
+
+.dossier-steps {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.dossier-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.5rem 0.65rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+}
+
+.dossier-step__mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.2rem;
+    height: 1.2rem;
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    border: 1px solid var(--rule);
+}
+
+.dossier-step.is-done .dossier-step__mark {
+    color: #fff;
+    background: var(--ok);
+    border-color: var(--ok);
+}
+
+.dossier-step small {
+    display: block;
+    color: var(--muted);
+}
+
+.dossier-event--payment .timeline__dot {
+    background: var(--ok);
+}
+
+.dossier-event--alert .timeline__dot {
+    background: var(--seal);
+}
+
+.dossier-event--document .timeline__dot {
+    background: var(--warn);
+}
+
+.dossier-event--shipment .timeline__dot {
+    background: var(--ink);
+}
+
+.dossier-note {
+    margin-top: 1.5rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+@media print {
+    .dossier__actions,
+    .it-sidebar,
+    .it-topbar,
+    .it-footer,
+    .it-sidebar-scrim,
+    .it-menu-toggle {
+        display: none !important;
+    }
+
+    .it-screen .it-main {
+        padding: 0 !important;
+    }
+
+    .dossier-next,
+    .dossier-step,
+    .kpi,
+    .section {
+        break-inside: avoid;
+    }
+
+    .dossier-next {
+        border-left-width: 3pt;
+    }
+
+    .dossier-progress {
+        border: 1pt solid #000;
+    }
+
+    .dossier-progress__bar {
+        background: #000;
+    }
+}
+
 /* Escenarios de costo ----------------------------------------------------- */
 .scenario-grid {
     display: grid;

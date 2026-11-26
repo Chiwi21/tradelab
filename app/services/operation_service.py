@@ -83,42 +83,77 @@ class OperationService:
                     errors.append("El precio unitario no puede ser negativo.")
         return errors
 
-    def create(self, data: OperationCreate, actor_id: int | None) -> tuple:
+    def create(self, data: OperationCreate, actor_id: int | None, commit: bool = True) -> tuple:
         errors = self.validate(data)
         if errors:
             raise ValidationError(errors)
-        operation = self.writer.create(data, actor_id)
-        self.audit.log(
-            actor_id,
-            "CREATE",
-            "operations",
-            operation.id,
-            f"Operación {operation.code} creada",
-        )
+        try:
+            operation = self.writer.create(data, actor_id, commit=False)
+            self.audit.log(
+                actor_id,
+                "CREATE",
+                "operations",
+                operation.id,
+                f"Operación {operation.code} creada",
+                commit=False,
+            )
+            if commit:
+                self.writer.commit()
+        except Exception:
+            self.writer.rollback()
+            raise
         return operation
 
-    def update(self, operation_id: int, data: OperationUpdate, actor_id: int | None):
+    def update(
+        self,
+        operation_id: int,
+        data: OperationUpdate,
+        actor_id: int | None,
+        commit: bool = True,
+    ):
         self.get(operation_id)
         errors = self.validate(data)
         if errors:
             raise ValidationError(errors)
-        operation = self.writer.update(operation_id, data, actor_id)
-        self.audit.log(
-            actor_id,
-            "UPDATE",
-            "operations",
-            operation.id,
-            f"Operación {operation.code} actualizada",
-        )
+        try:
+            operation = self.writer.update(operation_id, data, actor_id, commit=False)
+            self.audit.log(
+                actor_id,
+                "UPDATE",
+                "operations",
+                operation.id,
+                f"Operación {operation.code} actualizada",
+                commit=False,
+            )
+            if commit:
+                self.writer.commit()
+        except Exception:
+            self.writer.rollback()
+            raise
         return operation
 
-    def delete(self, operation_id: int, actor_id: int | None) -> None:
+    def delete(self, operation_id: int, actor_id: int | None, commit: bool = True) -> None:
         operation = self.get(operation_id)
         code = operation.code
-        self.writer.delete(operation_id)
-        self.audit.log(actor_id, "DELETE", "operations", operation_id, f"Operación {code} eliminada")
+        try:
+            self.writer.delete(operation_id, commit=False)
+            self.audit.log(
+                actor_id, "DELETE", "operations", operation_id, f"Operación {code} eliminada",
+                commit=False,
+            )
+            if commit:
+                self.writer.commit()
+        except Exception:
+            self.writer.rollback()
+            raise
 
-    def add_item(self, operation_id: int, data: OperationItemCreate, actor_id: int | None):
+    def add_item(
+        self,
+        operation_id: int,
+        data: OperationItemCreate,
+        actor_id: int | None,
+        commit: bool = True,
+    ):
         self.get(operation_id)
         if data.product_id not in {product.id for product in self.reader.list_products()}:
             raise ValidationError(["El producto seleccionado no existe."])
@@ -126,25 +161,41 @@ class OperationService:
             raise ValidationError(["La cantidad debe ser mayor a cero."])
         if data.unit_price < 0:
             raise ValidationError(["El precio unitario no puede ser negativo."])
-        item = self.writer.add_item(operation_id, data)
-        self.audit.log(
-            actor_id,
-            "UPDATE",
-            "operation_items",
-            item.id,
-            f"Ítem agregado a la operación #{operation_id}",
-        )
+        try:
+            item = self.writer.add_item(operation_id, data, commit=False)
+            self.audit.log(
+                actor_id,
+                "UPDATE",
+                "operation_items",
+                item.id,
+                f"Ítem agregado a la operación #{operation_id}",
+                commit=False,
+            )
+            if commit:
+                self.writer.commit()
+        except Exception:
+            self.writer.rollback()
+            raise
         return item
 
-    def remove_item(self, operation_id: int, item_id: int, actor_id: int | None) -> None:
-        self.writer.remove_item(operation_id, item_id)
-        self.audit.log(
-            actor_id,
-            "DELETE",
-            "operation_items",
-            item_id,
-            f"Ítem eliminado de la operación #{operation_id}",
-        )
+    def remove_item(
+        self, operation_id: int, item_id: int, actor_id: int | None, commit: bool = True
+    ) -> None:
+        try:
+            self.writer.remove_item(operation_id, item_id, commit=False)
+            self.audit.log(
+                actor_id,
+                "DELETE",
+                "operation_items",
+                item_id,
+                f"Ítem eliminado de la operación #{operation_id}",
+                commit=False,
+            )
+            if commit:
+                self.writer.commit()
+        except Exception:
+            self.writer.rollback()
+            raise
 
     def change_status(
         self,
@@ -152,6 +203,7 @@ class OperationService:
         new_status: str,
         actor_id: int | None,
         note: str | None = None,
+        commit: bool = True,
     ):
         operation = self.get(operation_id)
         if new_status not in OPERATION_STATUSES:
@@ -166,12 +218,21 @@ class OperationService:
                     f"a {OPERATION_STATUSES[new_status]}."
                 ]
             )
-        updated = self.writer.change_status(operation_id, new_status, actor_id, note)
-        self.audit.log(
-            actor_id,
-            "STATUS_CHANGE",
-            "operations",
-            operation_id,
-            f"Estado: {operation.status} → {new_status}",
-        )
+        try:
+            updated = self.writer.change_status(
+                operation_id, new_status, actor_id, note, commit=False
+            )
+            self.audit.log(
+                actor_id,
+                "STATUS_CHANGE",
+                "operations",
+                operation_id,
+                f"Estado: {operation.status} → {new_status}",
+                commit=False,
+            )
+            if commit:
+                self.writer.commit()
+        except Exception:
+            self.writer.rollback()
+            raise
         return updated

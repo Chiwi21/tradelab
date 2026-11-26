@@ -44,7 +44,12 @@ class SqlAlchemyDocumentRepository:
             .options(joinedload(Document.document_type), joinedload(Document.operation))
         ).unique().first()
 
-    def create(self, data: DocumentCreate, uploaded_by_id: int | None = None) -> Document:
+    def create(
+        self,
+        data: DocumentCreate,
+        uploaded_by_id: int | None = None,
+        commit: bool = True,
+    ) -> Document:
         if self.db.get(Operation, data.operation_id) is None:
             raise ValueError("Operación no encontrada.")
         if self.db.get(DocumentType, data.document_type_id) is None:
@@ -61,26 +66,43 @@ class SqlAlchemyDocumentRepository:
             uploaded_by_id=uploaded_by_id,
         )
         self.db.add(document)
-        self.db.commit()
-        self.db.refresh(document)
+        if commit:
+            self.db.commit()
+            self.db.refresh(document)
+        else:
+            self.db.flush()
         return document
 
-    def update(self, document_id: int, data: DocumentUpdate) -> Document:
+    def update(
+        self, document_id: int, data: DocumentUpdate, commit: bool = True
+    ) -> Document:
         document = self.db.get(Document, document_id)
         if document is None:
             raise ValueError("Documento no encontrado.")
         for field in data.model_fields_set:
             setattr(document, field, getattr(data, field))
-        self.db.commit()
-        self.db.refresh(document)
+        if commit:
+            self.db.commit()
+            self.db.refresh(document)
+        else:
+            self.db.flush()
         return document
 
-    def delete(self, document_id: int) -> None:
+    def delete(self, document_id: int, commit: bool = True) -> None:
         document = self.db.get(Document, document_id)
         if document is None:
             raise ValueError("Documento no encontrado.")
         self.db.delete(document)
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
+
+    def commit(self) -> None:
         self.db.commit()
+
+    def rollback(self) -> None:
+        self.db.rollback()
 
     def checklist(self, operation_id: int) -> list[ChecklistEntry]:
         operation = self.db.get(Operation, operation_id)

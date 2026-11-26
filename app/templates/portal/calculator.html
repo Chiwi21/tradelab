@@ -57,6 +57,12 @@
        <div class="tr-breakdown-row tr-breakdown-total"><span>TOTAL DE EFECTIVO</span><strong>$ {{ result.total|money }}</strong></div>
      </div>
      <p class="tr-fineprint">Si el IVA es recuperable bajo tu situación tributaria, el costo económico podría diferir del desembolso. Simulación sin clasificación ni liquidación oficial: no contempla todos los regímenes, salvaguardias, preferencias, gastos extraordinarios ni ajustes de valoración.</p>
+     {% if not is_example %}
+     <div class="tr-form-footer">
+       <a class="tr-primary" href="/operations/new?project_quantity={{ values.get('quantity','')|urlencode }}&project_unit_price={{ values.get('unit_price','')|urlencode }}&project_budget={{ values.get('budget','')|urlencode }}">Convertir en operación →</a>
+       <span>Abre el formulario con cantidad, precio y presupuesto precargados. La operación se crea solo al guardarla.</span>
+     </div>
+     {% endif %}
      {% else %}<p>Ingresa valores válidos y calcula nuevamente.</p>{% endif %}
    </section>
  </div>

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Expediente {{ operation.code }} · International Trade{% endblock %}
+{% block body_class %}it-dossier-page{% endblock %}
+
+{% block content %}
+{% set symbol = operation.currency.symbol if operation.currency else '$' %}
+<section class="page dossier">
+    <div class="page__header dossier__header">
+        <div>
+            <p class="page__eyebrow">Expediente digital · {{ operation.code }}</p>
+            <h1 class="page__title">{{ operation.company.name if operation.company else 'Operación sin empresa' }}</h1>
+            <p class="page__subtitle">
+                <span class="badge badge--{{ operation.type|lower }}">{{ OPERATION_TYPES[operation.type] }}</span>
+                <span class="chip chip--{{ operation.status|status_class }}">{{ OPERATION_STATUSES[operation.status] }}</span>
+                · {{ operation.operation_date|datefmt }}
+                {% if operation.user %} · Responsable: {{ operation.user.username }}{% endif %}
+                {% if operation.incoterm %} · {{ operation.incoterm.code }}{% endif %}
+            </p>
+        </div>
+        <div class="page__actions dossier__actions">
+            <button class="btn btn--outline" type="button" onclick="window.print()">Imprimir</button>
+            <a class="btn btn--outline" href="/operations/{{ operation.id }}">Volver al detalle</a>
+        </div>
+    </div>
+
+    <section class="dossier-next dossier-next--{{ next_action.tone }}" aria-labelledby="dossier-next-title">
+        <div>
+            <span class="dossier-next__eyebrow">PRÓXIMA ACCIÓN</span>
+            <h2 id="dossier-next-title">{{ next_action.title }}</h2>
+            <p>{{ next_action.detail }}</p>
+        </div>
+        {% if next_action.url %}
+        <a class="btn btn--primary" href="{{ next_action.url }}">{{ next_action.cta }} →</a>
+        {% endif %}
+    </section>
+
+    <section class="section">
+        <div class="section__header">
+            <div>
+                <h2 class="section__title">Estado del expediente</h2>
+                <p class="section__subtitle">Documentación, logística, finanzas y riesgo en una sola vista.</p>
+            </div>
+            <span class="chip chip--{{ 'success' if progress.percent == 100 else 'warning' }}">{{ progress.done }} / {{ progress.total }} hitos</span>
+        </div>
+        <div class="dossier-progress" role="img" aria-label="Avance del expediente: {{ progress.percent }}%">
+            <div class="dossier-progress__bar" style="--progress: {{ progress.percent }}%"></div>
+        </div>
+        <div class="kpi-grid kpi-grid--compact">
+            {% for item in health %}
+            <article class="kpi kpi--{{ item.tone }}">
+                <span class="kpi__label">{{ item.label }}</span>
+                <strong class="kpi__value">{{ item.value }}</strong>
+                <span class="kpi__hint">{{ item.detail }}</span>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <div class="grid-2 dossier-grid">
+        <section class="section">
+            <div class="section__header">
+                <div>
+                    <h2 class="section__title">Hitos del expediente</h2>
+                    <p class="section__subtitle">Lo que ya está completo y lo que falta.</p>
+                </div>
+            </div>
+            <ol class="dossier-steps">
+                {% for step in steps %}
+                <li class="dossier-step {% if step.done %}is-done{% endif %}">
+                    <span class="dossier-step__mark">{{ '✓' if step.done else '·' }}</span>
+                    <div>
+                        <strong>{{ step.label }}</strong>
+                        <small>{{ step.detail }}</small>
+                    </div>
+                </li>
+                {% endfor %}
+            </ol>
+        </section>
+
+        <section class="section">
+            <div class="section__header">
+                <h2 class="section__title">Resumen operativo</h2>
+            </div>
+            <dl class="detail">
+                <div class="detail__item">
+                    <dt class="detail__label">Documentos</dt>
+                    <dd class="detail__value">{{ documents_summary.approved }} / {{ documents_summary.required }} obligatorios aprobados</dd>
+                </div>
+                <div class="detail__item">
+                    <dt class="detail__label">Embarque</dt>
+                    <dd class="detail__value">{{ shipment_summary.label }}</dd>
+                </div>
+                <div class="detail__item">
+                    <dt class="detail__label">Facturación</dt>
+                    <dd class="detail__value">{{ symbol }} {{ billing_summary.invoiced|money }} facturado · saldo {{ symbol }} {{ billing_summary.balance|money }}</dd>
+                </div>
+                <div class="detail__item">
+                    <dt class="detail__label">Pagos</dt>
+                    <dd class="detail__value">{{ symbol }} {{ billing_summary.paid|money }} pagado{% if billing_summary.overdue %} · {{ billing_summary.overdue }} factura(s) vencida(s){% endif %}</dd>
+                </div>
+                <div class="detail__item">
+                    <dt class="detail__label">Alertas</dt>
+                    <dd class="detail__value">{{ alerts_summary.open }} abiertas · {{ alerts_summary.critical }} críticas</dd>
+                </div>
+            </dl>
+        </section>
+    </div>
+
+    <section class="section">
+        <div class="section__header">
+            <div>
+                <h2 class="section__title">Línea de tiempo</h2>
+                <p class="section__subtitle">Todo lo que ha pasado en esta operación, en orden cronológico inverso.</p>
+            </div>
+        </div>
+        {% if timeline %}
+        <ol class="timeline dossier-timeline">
+            {% for event in timeline %}
+            <li class="timeline__item dossier-event dossier-event--{{ event.kind }}">
+                <span class="timeline__dot"></span>
+                <div>
+                    <strong>{{ event.title }}</strong>
+                    {% if event.detail %}<span class="muted">{{ event.detail }}</span>{% endif %}
+                    <p class="muted">{{ event.at|datefmt('%Y-%m-%d %H:%M') }}</p>
+                </div>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+        <p class="empty">Todavía no hay movimientos registrados.</p>
+        {% endif %}
+    </section>
+
+    <p class="dossier-note">
+        Este expediente es un resumen del sistema. No sustituye documentos oficiales
+        ni autorizaciones de SENAE, ARCSA, AGROCALIDAD o SRI.
+    </p>
+</section>
+{% endblock %}

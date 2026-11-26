@@ -5,14 +5,18 @@ from datetime import date
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError as PydanticValidationError
+from sqlalchemy.orm import Session
 
+from app.access import get_accessible_operation
+from app.database import get_db
 from app.dependencies import get_document_service
 from app.flash import flash
 from app.models import User
 from app.repositories.protocols import DocumentFilters
 from app.routers.params import optional_int
 from app.schemas import DocumentCreate, DocumentOut, DocumentUpdate
-from app.security import require_admin
+from app.security import require_admin, require_login
+from app.services.alert_hooks import refresh_operation_alerts
 from app.services.document_service import DocumentService
 from app.services.errors import NotFoundError, ValidationError
 from app.templating import templates
@@ -47,7 +51,7 @@ def _render_form(
     errors: list[str],
     document=None,
 ):
-    context = service.form_context()
+    context = service.form_context(user)
     return templates.TemplateResponse(
         request,
         "documents/form.html",
@@ -95,11 +99,14 @@ def list_documents(
 def new_document_form(
     request: Request,
     operation_id: str = "",
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: DocumentService = Depends(get_document_service),
 ):
+    parsed_id = optional_int(operation_id)
+    if parsed_id is not None:
+        get_accessible_operation(service.operations, parsed_id, user)
     values = {
-        "operation_id": operation_id or "",
+        "operation_id": parsed_id if parsed_id is not None else "",
         "status": "PENDING",
         "issue_date": date.today().isoformat(),
         "expiry_date": "",
@@ -118,8 +125,9 @@ async def create_document(
     issue_date: str = Form(""),
     expiry_date: str = Form(""),
     notes: str = Form(""),
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: DocumentService = Depends(get_document_service),
+    db: Session = Depends(get_db),
 ):
     form = await request.form()
     values = {
@@ -132,6 +140,7 @@ async def create_document(
         "expiry_date": expiry_date,
         "notes": notes,
     }
+    get_accessible_operation(service.operations, operation_id, user)
     try:
         data = DocumentCreate(
             operation_id=operation_id,
@@ -148,6 +157,7 @@ async def create_document(
         return _render_form(request, user, service, values, ["Revise las fechas y los datos."])
     except ValidationError as exc:
         return _render_form(request, user, service, values, exc.errors)
+    refresh_operation_alerts(db, operation_id)
     flash(request, "Documento registrado correctamente.", "success")
     return RedirectResponse(f"/operations/{operation_id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -156,10 +166,11 @@ async def create_document(
 def edit_document_form(
     request: Request,
     document_id: int,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: DocumentService = Depends(get_document_service),
 ):
     document = service.get(document_id)
+    get_accessible_operation(service.operations, document.operation_id, user)
     values = {
         "operation_id": document.operation_id,
         "document_type_id": document.document_type_id,
@@ -184,10 +195,12 @@ async def update_document(
     issue_date: str = Form(""),
     expiry_date: str = Form(""),
     notes: str = Form(""),
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: DocumentService = Depends(get_document_service),
+    db: Session = Depends(get_db),
 ):
     document = service.get(document_id)
+    get_accessible_operation(service.operations, document.operation_id, user)
     values = {
         "operation_id": document.operation_id,
         "document_type_id": document_type_id,
@@ -213,6 +226,7 @@ async def update_document(
         return _render_form(request, user, service, values, ["Revise las fechas y los datos."], document)
     except ValidationError as exc:
         return _render_form(request, user, service, values, exc.errors, document)
+    refresh_operation_alerts(db, document.operation_id)
     flash(request, "Documento actualizado correctamente.", "success")
     return RedirectResponse(f"/operations/{document.operation_id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -221,12 +235,15 @@ async def update_document(
 def delete_document(
     request: Request,
     document_id: int,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: DocumentService = Depends(get_document_service),
+    db: Session = Depends(get_db),
 ):
     document = service.get(document_id)
+    get_accessible_operation(service.operations, document.operation_id, user)
     operation_id = document.operation_id
     service.delete(document_id, user.id)
+    refresh_operation_alerts(db, operation_id)
     flash(request, "Documento eliminado.", "success")
     return RedirectResponse(f"/operations/{operation_id}", status_code=status.HTTP_303_SEE_OTHER)
 

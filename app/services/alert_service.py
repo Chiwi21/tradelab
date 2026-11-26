@@ -38,6 +38,7 @@ class AlertService:
         self.documents = documents
         self.billing = billing
         self.logistics = logistics
+        self._seen_fingerprints: set[str] | None = None
 
     def list(self, filters: AlertFilters | None = None):
         return self.repository.list(filters)
@@ -49,14 +50,50 @@ class AlertService:
         return self.repository.resolve(alert_id, user_id)
 
     def _upsert(self, fingerprint: str, values: dict) -> None:
-        self.repository.upsert(fingerprint, values)
+        if self._seen_fingerprints is not None:
+            self._seen_fingerprints.add(fingerprint)
+        self.repository.upsert(fingerprint, values, commit=False)
 
     def generate_all(self) -> int:
+        """Evalúa todas las reglas y confirma las alertas en una sola transacción."""
+        self._seen_fingerprints = None
+        try:
+            generated = self._generate()
+            self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise
+        return generated
+
+    def generate_for_operation(self, operation_id: int) -> int:
+        """Recalcula solo las alertas de una operación tras un cambio.
+
+        Además de crear o actualizar las alertas vigentes, cierra las que
+        dejaron de aplicar (por ejemplo, un documento que ya se registró).
+        Se ejecuta después de confirmar el cambio principal: si la generación
+        falla, la operación ya guardada no se pierde.
+        """
+        seen: set[str] = set()
+        self._seen_fingerprints = seen
+        try:
+            generated = self._generate({operation_id})
+            self.repository.resolve_stale(operation_id, seen)
+            self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise
+        finally:
+            self._seen_fingerprints = None
+        return generated
+
+    def _generate(self, operation_ids: set[int] | None = None) -> int:
         generated = 0
         today = date.today()
         now = datetime.now()
 
         for operation in self.operations.list():
+            if operation_ids is not None and operation.id not in operation_ids:
+                continue
             if operation.status in ("DONE", "CANCELLED"):
                 continue
             last_movement = operation.updated_at or operation.created_at
@@ -128,6 +165,8 @@ class AlertService:
                         generated += 1
 
         for invoice in self.billing.list(InvoiceFilters()):
+            if operation_ids is not None and invoice.operation_id not in operation_ids:
+                continue
             if invoice.is_overdue:
                 self._upsert(
                     f"overdue:{invoice.id}",
@@ -145,6 +184,8 @@ class AlertService:
                 generated += 1
 
         for shipment in self.logistics.list():
+            if operation_ids is not None and shipment.operation_id not in operation_ids:
+                continue
             if (
                 shipment.estimated_arrival
                 and shipment.estimated_arrival < today

@@ -45,7 +45,7 @@ class SqlAlchemyBillingRepository:
             select(Invoice).where(Invoice.id == invoice_id).options(*self._options())
         ).unique().first()
 
-    def create(self, data: InvoiceCreate) -> Invoice:
+    def create(self, data: InvoiceCreate, commit: bool = True) -> Invoice:
         operation = self.db.get(Operation, data.operation_id)
         if operation is None:
             raise ValueError("Operación no encontrada.")
@@ -64,18 +64,24 @@ class SqlAlchemyBillingRepository:
             notes=data.notes,
         )
         self.db.add(invoice)
-        self.db.commit()
-        self.db.refresh(invoice)
+        if commit:
+            self.db.commit()
+            self.db.refresh(invoice)
+        else:
+            self.db.flush()
         return invoice
 
-    def delete(self, invoice_id: int) -> None:
+    def delete(self, invoice_id: int, commit: bool = True) -> None:
         invoice = self.db.get(Invoice, invoice_id)
         if invoice is None:
             raise ValueError("Factura no encontrada.")
         self.db.delete(invoice)
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
 
-    def add_payment(self, data: PaymentCreate) -> Payment:
+    def add_payment(self, data: PaymentCreate, commit: bool = True) -> Payment:
         invoice = self.db.get(Invoice, data.invoice_id)
         if invoice is None:
             raise ValueError("Factura no encontrada.")
@@ -92,32 +98,65 @@ class SqlAlchemyBillingRepository:
             notes=data.notes,
         )
         self.db.add(payment)
-        self.db.commit()
-        self.refresh_status(invoice.id)
-        self.db.refresh(payment)
+        try:
+            self.db.flush()
+            # El pago y el estado de la factura se confirman juntos.
+            self._apply_status(invoice)
+            if commit:
+                self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        if commit:
+            self.db.refresh(payment)
         return payment
 
-    def delete_payment(self, payment_id: int) -> None:
+    def delete_payment(self, payment_id: int, commit: bool = True) -> None:
         payment = self.db.get(Payment, payment_id)
         if payment is None:
             raise ValueError("Pago no encontrado.")
-        invoice_id = payment.invoice_id
+        invoice = self.db.get(Invoice, payment.invoice_id)
         self.db.delete(payment)
-        self.db.commit()
-        self.refresh_status(invoice_id)
+        try:
+            self.db.flush()
+            if invoice is not None:
+                self._apply_status(invoice)
+            if commit:
+                self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def _apply_status(self, invoice: Invoice) -> None:
+        """Calcula el estado con los pagos ya presentes en la transacción."""
+        if invoice.status == "CANCELLED":
+            return
+        paid = self.db.scalar(
+            select(func.coalesce(func.sum(Payment.amount), 0)).where(
+                Payment.invoice_id == invoice.id
+            )
+        )
+        paid = Decimal(str(paid or 0))
+        total = invoice.total or Decimal("0")
+        if total > 0 and paid >= total:
+            invoice.status = "PAID"
+        elif paid > 0:
+            invoice.status = "PARTIAL"
+        elif invoice.due_date is not None and invoice.due_date < date.today():
+            invoice.status = "OVERDUE"
+        else:
+            invoice.status = "ISSUED"
 
     def refresh_status(self, invoice_id: int) -> Invoice:
         invoice = self.db.get(Invoice, invoice_id)
         if invoice is None:
             raise ValueError("Factura no encontrada.")
-        if invoice.status != "CANCELLED":
-            if invoice.total > 0 and invoice.paid_amount >= invoice.total:
-                invoice.status = "PAID"
-            elif invoice.paid_amount > 0:
-                invoice.status = "PARTIAL"
-            elif invoice.due_date is not None and invoice.due_date < date.today():
-                invoice.status = "OVERDUE"
-            else:
-                invoice.status = "ISSUED"
-            self.db.commit()
+        self._apply_status(invoice)
+        self.db.commit()
         return invoice
+
+    def commit(self) -> None:
+        self.db.commit()
+
+    def rollback(self) -> None:
+        self.db.rollback()

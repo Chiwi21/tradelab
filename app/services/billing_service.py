@@ -32,22 +32,29 @@ class BillingService:
             "currencies": self.operations.list_currencies(),
         }
 
-    def create(self, data: InvoiceCreate, actor_id: int | None):
+    def create(self, data: InvoiceCreate, actor_id: int | None, commit: bool = True):
         if self.operations.get(data.operation_id) is None:
             raise ValidationError(["La operación seleccionada no existe."])
         if data.due_date and data.due_date < data.issue_date:
             raise ValidationError(["La fecha de vencimiento no puede ser anterior a la emisión."])
-        invoice = self.repository.create(data)
-        self.audit.log(
-            actor_id,
-            "CREATE",
-            "invoices",
-            invoice.id,
-            f"Factura {invoice.number} creada para la operación #{invoice.operation_id}",
-        )
+        try:
+            invoice = self.repository.create(data, commit=False)
+            self.audit.log(
+                actor_id,
+                "CREATE",
+                "invoices",
+                invoice.id,
+                f"Factura {invoice.number} creada para la operación #{invoice.operation_id}",
+                commit=False,
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise
         return invoice
 
-    def add_payment(self, data: PaymentCreate, actor_id: int | None):
+    def add_payment(self, data: PaymentCreate, actor_id: int | None, commit: bool = True):
         invoice = self.repository.get(data.invoice_id)
         if invoice is None:
             raise ValidationError(["La factura seleccionada no existe."])
@@ -57,22 +64,52 @@ class BillingService:
             raise ValidationError(
                 [f"El pago supera el saldo pendiente ({invoice.balance:.2f})."]
             )
-        payment = self.repository.add_payment(data)
-        self.audit.log(
-            actor_id,
-            "CREATE",
-            "payments",
-            payment.id,
-            f"Pago de {payment.amount:.2f} registrado en la factura {invoice.number}",
-        )
+        try:
+            # El pago, el nuevo estado de la factura y la auditoría se
+            # confirman en una sola transacción.
+            payment = self.repository.add_payment(data, commit=False)
+            self.audit.log(
+                actor_id,
+                "CREATE",
+                "payments",
+                payment.id,
+                f"Pago de {payment.amount:.2f} registrado en la factura {invoice.number}",
+                commit=False,
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise
         return payment
 
-    def delete_payment(self, payment_id: int, actor_id: int | None) -> None:
-        self.repository.delete_payment(payment_id)
-        self.audit.log(actor_id, "DELETE", "payments", payment_id, "Pago eliminado")
+    def delete_payment(self, payment_id: int, actor_id: int | None, commit: bool = True) -> None:
+        try:
+            self.repository.delete_payment(payment_id, commit=False)
+            self.audit.log(
+                actor_id, "DELETE", "payments", payment_id, "Pago eliminado", commit=False
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise
 
-    def delete_invoice(self, invoice_id: int, actor_id: int | None) -> None:
+    def delete_invoice(self, invoice_id: int, actor_id: int | None, commit: bool = True) -> None:
         invoice = self.get(invoice_id)
         number = invoice.number
-        self.repository.delete(invoice_id)
-        self.audit.log(actor_id, "DELETE", "invoices", invoice_id, f"Factura {number} eliminada")
+        try:
+            self.repository.delete(invoice_id, commit=False)
+            self.audit.log(
+                actor_id,
+                "DELETE",
+                "invoices",
+                invoice_id,
+                f"Factura {number} eliminada",
+                commit=False,
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise

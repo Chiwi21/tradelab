@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.constants import DOCUMENT_STATUSES
+from app.constants import DOCUMENT_STATUSES, ROLE_ADMIN
 from app.repositories.protocols import DocumentFilters, DocumentRepository, OperationReader
 from app.schemas import DocumentCreate, DocumentUpdate
 from app.services.audit_service import AuditService
@@ -30,9 +30,13 @@ class DocumentService:
     def checklist(self, operation_id: int):
         return self.repository.checklist(operation_id)
 
-    def form_context(self) -> dict:
+    def form_context(self, user=None) -> dict:
+        if user is not None and user.role != ROLE_ADMIN:
+            operations = self.operations.list_for_user(user.id)
+        else:
+            operations = self.operations.list()
         return {
-            "operations": self.operations.list(),
+            "operations": operations,
             "document_types": self.operations.list_document_types(),
         }
 
@@ -62,23 +66,32 @@ class DocumentService:
             errors.append("El estado del documento no es válido.")
         return errors
 
-    def create(self, data: DocumentCreate, actor_id: int | None):
+    def create(self, data: DocumentCreate, actor_id: int | None, commit: bool = True):
         errors = self._validate(
             data.operation_id, data.document_type_id, data.status, data.expiry_date
         )
         if errors:
             raise ValidationError(errors)
-        document = self.repository.create(data, actor_id)
-        self.audit.log(
-            actor_id,
-            "CREATE",
-            "documents",
-            document.id,
-            f"Documento '{document.name}' agregado a la operación #{document.operation_id}",
-        )
+        try:
+            document = self.repository.create(data, actor_id, commit=False)
+            self.audit.log(
+                actor_id,
+                "CREATE",
+                "documents",
+                document.id,
+                f"Documento '{document.name}' agregado a la operación #{document.operation_id}",
+                commit=False,
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise
         return document
 
-    def update(self, document_id: int, data: DocumentUpdate, actor_id: int | None):
+    def update(
+        self, document_id: int, data: DocumentUpdate, actor_id: int | None, commit: bool = True
+    ):
         document = self.get(document_id)
         document_type_id = data.document_type_id or document.document_type_id
         status = data.status or document.status
@@ -86,18 +99,34 @@ class DocumentService:
         errors = self._validate(document.operation_id, document_type_id, status, expiry_date)
         if errors:
             raise ValidationError(errors)
-        updated = self.repository.update(document_id, data)
-        self.audit.log(
-            actor_id,
-            "UPDATE",
-            "documents",
-            document_id,
-            f"Documento '{updated.name}' actualizado",
-        )
+        try:
+            updated = self.repository.update(document_id, data, commit=False)
+            self.audit.log(
+                actor_id,
+                "UPDATE",
+                "documents",
+                document_id,
+                f"Documento '{updated.name}' actualizado",
+                commit=False,
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise
         return updated
 
-    def delete(self, document_id: int, actor_id: int | None) -> None:
+    def delete(self, document_id: int, actor_id: int | None, commit: bool = True) -> None:
         document = self.get(document_id)
         name = document.name
-        self.repository.delete(document_id)
-        self.audit.log(actor_id, "DELETE", "documents", document_id, f"Documento '{name}' eliminado")
+        try:
+            self.repository.delete(document_id, commit=False)
+            self.audit.log(
+                actor_id, "DELETE", "documents", document_id, f"Documento '{name}' eliminado",
+                commit=False,
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise

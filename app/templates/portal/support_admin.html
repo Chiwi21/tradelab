@@ -1,5 +1,44 @@
 {% extends "base.html" %}
 {% block title %}Solicitudes · International Trade{% endblock %}
 {% block content %}
-<section class="it-content-page"><div class="it-page-heading"><div><span class="it-eyebrow">ADMINISTRACIÓN</span><h1>Solicitudes de soporte</h1><p>Consultas registradas por los usuarios.</p></div></div><div class="it-panel">{% if tickets %}<div class="it-tickets">{% for ticket in tickets %}<article class="it-admin-ticket"><div><strong>#{{ ticket.id }} · {{ ticket.subject }}</strong><small>{{ ticket.user.full_name or ticket.user.username }} · {{ ticket.created_at|datefmt }} · {{ ticket.status }}</small><p>{{ ticket.message }}</p></div></article>{% endfor %}</div>{% else %}<div class="it-empty"><strong>No hay solicitudes todavía</strong></div>{% endif %}</div></section>
+<section class="it-content-page">
+  <div class="it-page-heading">
+    <div>
+      <span class="it-eyebrow">ADMINISTRACIÓN</span>
+      <h1>Solicitudes de soporte</h1>
+      <p>Consultas registradas por los usuarios. Márcalas como resueltas cuando estén atendidas.</p>
+    </div>
+    <span class="it-breadcrumb">{{ tickets|selectattr('status', 'equalto', 'OPEN')|list|length }} abiertas</span>
+  </div>
+  <div class="it-panel">
+    {% if tickets %}
+    <div class="it-tickets">
+      {% for ticket in tickets %}
+      <article class="it-admin-ticket">
+        <div>
+          <strong>#{{ ticket.id }} · {{ ticket.subject }}</strong>
+          <small>{{ ticket.user.full_name or ticket.user.username }} · {{ ticket.created_at|datefmt }} ·
+            {{ 'Abierta' if ticket.status == 'OPEN' else 'Resuelta' if ticket.status == 'CLOSED' else ticket.status }}
+          </small>
+          <p>{{ ticket.message }}</p>
+        </div>
+        <div class="it-ticket-actions">
+          {% if ticket.status == 'OPEN' %}
+          <form method="post" action="/admin/soporte/{{ ticket.id }}/close">
+            <button class="it-main-button" type="submit">Marcar resuelta</button>
+          </form>
+          {% else %}
+          <form method="post" action="/admin/soporte/{{ ticket.id }}/reopen">
+            <button class="it-ghost-button" type="submit">Reabrir</button>
+          </form>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="it-empty"><strong>No hay solicitudes todavía</strong></div>
+    {% endif %}
+  </div>
+</section>
 {% endblock %}

@@ -5,13 +5,17 @@ from datetime import date
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError as PydanticValidationError
+from sqlalchemy.orm import Session
 
+from app.access import get_accessible_operation
+from app.database import get_db
 from app.dependencies import get_logistics_service
 from app.flash import flash
 from app.models import User
 from app.routers.params import optional_int
 from app.schemas import ShipmentCreate, ShipmentOut, ShipmentUpdate
-from app.security import require_admin
+from app.security import require_admin, require_login
+from app.services.alert_hooks import refresh_operation_alerts
 from app.services.errors import NotFoundError, ValidationError
 from app.services.logistics_service import LogisticsService
 from app.templating import templates
@@ -54,7 +58,7 @@ def _render_form(
     errors: list[str],
     shipment=None,
 ):
-    context = service.form_context()
+    context = service.form_context(user)
     return templates.TemplateResponse(
         request,
         "shipments/form.html",
@@ -88,11 +92,14 @@ def list_shipments(
 def new_shipment_form(
     request: Request,
     operation_id: str = "",
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: LogisticsService = Depends(get_logistics_service),
 ):
+    parsed_id = optional_int(operation_id)
+    if parsed_id is not None:
+        get_accessible_operation(service.operations, parsed_id, user)
     values = {
-        "operation_id": operation_id or "",
+        "operation_id": parsed_id if parsed_id is not None else "",
         "status": "PENDING",
         "departure_date": date.today().isoformat(),
         "estimated_arrival": "",
@@ -113,8 +120,9 @@ async def create_shipment(
     actual_arrival: str = Form(""),
     status_value: str = Form("PENDING", alias="status"),
     notes: str = Form(""),
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: LogisticsService = Depends(get_logistics_service),
+    db: Session = Depends(get_db),
 ):
     values = {
         "operation_id": operation_id,
@@ -128,6 +136,7 @@ async def create_shipment(
         "status": status_value,
         "notes": notes,
     }
+    get_accessible_operation(service.operations, operation_id, user)
     try:
         data = ShipmentCreate(
             operation_id=operation_id,
@@ -146,6 +155,7 @@ async def create_shipment(
         return _render_form(request, user, service, values, ["Revise las fechas del embarque."])
     except ValidationError as exc:
         return _render_form(request, user, service, values, exc.errors)
+    refresh_operation_alerts(db, operation_id)
     flash(request, "Embarque registrado correctamente.", "success")
     return RedirectResponse(f"/operations/{operation_id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -154,10 +164,11 @@ async def create_shipment(
 def edit_shipment_form(
     request: Request,
     shipment_id: int,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: LogisticsService = Depends(get_logistics_service),
 ):
     shipment = service.get(shipment_id)
+    get_accessible_operation(service.operations, shipment.operation_id, user)
     values = {
         "operation_id": shipment.operation_id,
         "carrier_id": shipment.carrier_id or "",
@@ -188,10 +199,12 @@ async def update_shipment(
     actual_arrival: str = Form(""),
     status_value: str = Form(..., alias="status"),
     notes: str = Form(""),
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: LogisticsService = Depends(get_logistics_service),
+    db: Session = Depends(get_db),
 ):
     shipment = service.get(shipment_id)
+    get_accessible_operation(service.operations, shipment.operation_id, user)
     values = {
         "operation_id": shipment.operation_id,
         "carrier_id": carrier_id,
@@ -221,6 +234,7 @@ async def update_shipment(
         return _render_form(request, user, service, values, ["Revise las fechas del embarque."], shipment)
     except ValidationError as exc:
         return _render_form(request, user, service, values, exc.errors, shipment)
+    refresh_operation_alerts(db, shipment.operation_id)
     flash(request, "Embarque actualizado correctamente.", "success")
     return RedirectResponse(f"/operations/{shipment.operation_id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -229,12 +243,15 @@ async def update_shipment(
 def delete_shipment(
     request: Request,
     shipment_id: int,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: LogisticsService = Depends(get_logistics_service),
+    db: Session = Depends(get_db),
 ):
     shipment = service.get(shipment_id)
+    get_accessible_operation(service.operations, shipment.operation_id, user)
     operation_id = shipment.operation_id
     service.delete(shipment_id, user.id)
+    refresh_operation_alerts(db, operation_id)
     flash(request, "Embarque eliminado.", "success")
     return RedirectResponse(f"/operations/{operation_id}", status_code=status.HTTP_303_SEE_OTHER)
 

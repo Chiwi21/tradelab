@@ -1,6 +1,6 @@
 """Pantallas informativas y servicios de primera etapa del portal."""
 from __future__ import annotations
-from fastapi import APIRouter, Depends, Form, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, joinedload
 from app.core.import_estimator import calculate_import_costs
@@ -76,3 +76,37 @@ def help_submit(
 def support_inbox(request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
     tickets = db.query(SupportTicket).options(joinedload(SupportTicket.user)).order_by(SupportTicket.id.desc()).limit(200).all()
     return templates.TemplateResponse(request, "portal/support_admin.html", {"user": user, "tickets": tickets})
+
+
+@router.post("/admin/soporte/{ticket_id}/close")
+def close_ticket(
+    request: Request, ticket_id: int,
+    user: User = Depends(require_admin), db: Session = Depends(get_db),
+):
+    ticket = db.get(SupportTicket, ticket_id)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Solicitud no encontrada.")
+    if ticket.status != "CLOSED":
+        ticket.status = "CLOSED"
+        db.commit()
+        flash(request, f"Solicitud #{ticket.id} marcada como resuelta.", "success")
+    else:
+        flash(request, f"La solicitud #{ticket.id} ya estaba resuelta.", "info")
+    return RedirectResponse("/admin/soporte", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/admin/soporte/{ticket_id}/reopen")
+def reopen_ticket(
+    request: Request, ticket_id: int,
+    user: User = Depends(require_admin), db: Session = Depends(get_db),
+):
+    ticket = db.get(SupportTicket, ticket_id)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Solicitud no encontrada.")
+    if ticket.status != "OPEN":
+        ticket.status = "OPEN"
+        db.commit()
+        flash(request, f"Solicitud #{ticket.id} reabierta.", "success")
+    else:
+        flash(request, f"La solicitud #{ticket.id} ya estaba abierta.", "info")
+    return RedirectResponse("/admin/soporte", status_code=status.HTTP_303_SEE_OTHER)

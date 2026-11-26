@@ -21,6 +21,13 @@
     </div>
     {% endif %}
 
+    {% if prefilled %}
+    <div class="tr-callout">
+        <strong>Datos precargados desde la calculadora.</strong>
+        Revisa cantidad, precio unitario y presupuesto antes de guardar. La calculadora no creó la operación por sí sola.
+    </div>
+    {% endif %}
+
     <form class="form" method="post" action="{{ action_url }}">
         {% if not is_admin and not is_edit %}<div class="tr-callout">El proyecto quedará asignado a tu usuario. Los permisos y el estado administrativo se gestionan internamente.</div>{% endif %}
         {% if is_admin %}
@@ -65,7 +72,7 @@
             </div>
         </div>
 
-        {% else %}<input type="hidden" name="type" value="{{ 'IMPORT' if user.role=='IMPORTER' else 'EXPORT' }}"><input type="hidden" name="status" value="PENDING">{% endif %}
+        {% else %}<input type="hidden" name="type" value="{{ values.get('type') or ('IMPORT' if user.role=='IMPORTER' else 'EXPORT') }}"><input type="hidden" name="status" value="{{ values.get('status') or 'PENDING' }}">{% endif %}
         <div class="form__row">
             <div class="form__col">
                 <label class="form__label" for="operation_date">Fecha de operación</label>

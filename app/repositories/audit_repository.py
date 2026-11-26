@@ -18,6 +18,7 @@ class SqlAlchemyAuditRepository:
         entity: str,
         entity_id: int | None = None,
         detail: str | None = None,
+        commit: bool = True,
     ) -> AuditLog:
         entry = AuditLog(
             user_id=user_id,
@@ -27,9 +28,18 @@ class SqlAlchemyAuditRepository:
             detail=detail,
         )
         self.db.add(entry)
-        self.db.commit()
-        self.db.refresh(entry)
+        if commit:
+            self.db.commit()
+            self.db.refresh(entry)
+        else:
+            self.db.flush()
         return entry
+
+    def commit(self) -> None:
+        self.db.commit()
+
+    def rollback(self) -> None:
+        self.db.rollback()
 
     def list(self, filters: AuditFilters | None = None, limit: int = 200):
         stmt = select(AuditLog).options(joinedload(AuditLog.user))

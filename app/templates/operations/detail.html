@@ -63,8 +63,11 @@
             </p>
         </div>
         <div class="page__actions">
-            {% if is_admin %}
+            <a class="btn btn--outline" href="/operations/{{ operation.id }}/expediente">Ver expediente</a>
+            {% if can_manage %}
             <a class="btn btn--primary" href="/operations/{{ operation.id }}/edit">Editar</a>
+            {% endif %}
+            {% if is_admin %}
             <form method="post" action="/operations/{{ operation.id }}/delete" onsubmit="return confirm('¿Eliminar la operación {{ operation.code }}? Se eliminarán sus ítems, escenarios, documentos y facturas.');">
                 <button class="btn btn--danger" type="submit">Eliminar</button>
             </form>
@@ -151,7 +154,7 @@
     {% endif %}
 
     <div class="grid-2">
-        <section class="section">
+        <section class="section" id="items">
             <div class="section__header">
                 <h2 class="section__title">Productos de la operación</h2>
                 <span class="section__meta">{{ operation.items|length }} ítems</span>
@@ -160,7 +163,7 @@
             <div class="table-wrapper">
                 <table class="table table--compact">
                     <thead>
-                        <tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th>{% if is_admin %}<th></th>{% endif %}</tr>
+                        <tr><th>Producto</th><th>Cantidad</th><th>Precio</th><th>Subtotal</th>{% if can_manage %}<th></th>{% endif %}</tr>
                     </thead>
                     <tbody>
                         {% for item in operation.items %}
@@ -172,7 +175,7 @@
                             <td>{{ item.quantity|money }} {{ item.product.unit }}</td>
                             <td class="money">{{ symbol }} {{ item.unit_price|money }}</td>
                             <td class="money">{{ symbol }} {{ item.subtotal|money }}</td>
-                            {% if is_admin %}
+                            {% if can_manage %}
                             <td>
                                 <form method="post" action="/operations/{{ operation.id }}/items/{{ item.id }}/delete" onsubmit="return confirm('¿Eliminar este producto de la operación?');">
                                     <button class="btn btn--danger btn--sm" type="submit">Quitar</button>
@@ -188,7 +191,7 @@
             <p class="empty">La operación todavía no tiene productos.</p>
             {% endif %}
 
-            {% if is_admin %}
+            {% if can_manage %}
             <details class="inline-details">
                 <summary>+ Agregar producto</summary>
                 <form class="form form--compact" method="post" action="/operations/{{ operation.id }}/items">
@@ -235,7 +238,7 @@
                 </li>
                 {% endfor %}
             </ol>
-            {% if is_admin and status_options %}
+            {% if can_manage and status_options %}
             <form class="form form--compact" method="post" action="/operations/{{ operation.id }}/status">
                 <div class="form__row">
                     <div class="form__col">
@@ -257,15 +260,18 @@
         </section>
     </div>
 
-    <section class="section">
+    <section class="section" id="costos">
         <div class="section__header">
             <div>
                 <h2 class="section__title">Escenarios de costo</h2>
                 <p class="section__subtitle">Compare producto, flete, seguro y cargos. El escenario seleccionado alimenta el costo estimado de la operación.</p>
             </div>
-            {% if comparison.best %}
-            <span class="chip chip--success">Mejor: {{ comparison.best.name }} · {{ symbol }} {{ comparison.best_total|money }}</span>
-            {% endif %}
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                {% if comparison.best %}
+                <span class="chip chip--success">Mejor: {{ comparison.best.name }} · {{ symbol }} {{ comparison.best_total|money }}</span>
+                {% endif %}
+                <a class="btn btn--outline btn--sm" href="/operations/{{ operation.id }}/comparar">Comparar transporte →</a>
+            </div>
         </div>
 
         {% if comparison.scenarios %}
@@ -355,18 +361,18 @@
         {% endif %}
     </section>
 
-    <section class="section">
+    <section class="section" id="documentos">
         <div class="section__header">
             <div>
                 <h2 class="section__title">Documentos y checklist</h2>
                 <p class="section__subtitle">Documentos obligatorios según el tipo de operación, con estado y vencimiento.</p>
             </div>
-            {% if is_admin %}<a class="btn btn--outline btn--sm" href="/documents/new?operation_id={{ operation.id }}">+ Registrar documento</a>{% endif %}
+            {% if can_manage %}<a class="btn btn--outline btn--sm" href="/documents/new?operation_id={{ operation.id }}">+ Registrar documento</a>{% endif %}
         </div>
         {% if checklist %}
         <div class="table-wrapper">
             <table class="table table--compact">
-                <thead><tr><th>Documento</th><th>Obligatorio</th><th>Estado</th><th>Vencimiento</th><th>Archivo</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
+                <thead><tr><th>Documento</th><th>Obligatorio</th><th>Estado</th><th>Vencimiento</th><th>Archivo</th>{% if can_manage %}<th></th>{% endif %}</tr></thead>
                 <tbody>
                     {% for entry in checklist %}
                     <tr>
@@ -382,7 +388,7 @@
                             <a class="link" href="{{ entry.document.file_url }}" target="_blank" rel="noopener">Ver</a>
                             {% else %}—{% endif %}
                         </td>
-                        {% if is_admin %}
+                        {% if can_manage %}
                         <td>
                             {% if entry.document %}
                             <a class="btn btn--outline btn--sm" href="/documents/{{ entry.document.id }}/edit">Editar</a>
@@ -402,10 +408,10 @@
     </section>
 
     <div class="grid-2">
-        <section class="section">
+        <section class="section" id="embarque">
             <div class="section__header">
                 <h2 class="section__title">Embarque</h2>
-                {% if operation.shipment and is_admin %}
+                {% if operation.shipment and can_manage %}
                 <a class="btn btn--outline btn--sm" href="/shipments/{{ operation.shipment.id }}/edit">Editar</a>
                 {% endif %}
             </div>
@@ -418,14 +424,14 @@
                 <div class="detail__item"><dt class="detail__label">Salida / ETA</dt><dd class="detail__value">{{ shipment.departure_date|datefmt }} / {{ shipment.estimated_arrival|datefmt }}</dd></div>
                 <div class="detail__item"><dt class="detail__label">Estado</dt><dd class="detail__value"><span class="chip chip--{{ shipment.status|status_class }}">{{ SHIPMENT_STATUSES[shipment.status] }}</span></dd></div>
             </dl>
-            {% if is_admin %}
+            {% if can_manage %}
             <form method="post" action="/shipments/{{ shipment.id }}/delete" onsubmit="return confirm('¿Eliminar el embarque?');">
                 <button class="btn btn--danger btn--sm" type="submit">Eliminar embarque</button>
             </form>
             {% endif %}
             {% else %}
             <p class="empty">Sin embarque registrado.</p>
-            {% if is_admin %}
+            {% if can_manage %}
             <details class="inline-details" open>
                 <summary>+ Registrar embarque</summary>
                 <form class="form form--compact" method="post" action="/shipments/new">
@@ -480,7 +486,7 @@
             {% endif %}
         </section>
 
-        <section class="section">
+        <section class="section" id="facturacion">
             <div class="section__header">
                 <h2 class="section__title">Facturación</h2>
                 {% if is_admin %}<a class="btn btn--outline btn--sm" href="/invoices/new?operation_id={{ operation.id }}">+ Nueva factura</a>{% endif %}
@@ -508,7 +514,7 @@
         </section>
     </div>
 
-    <section class="section">
+    <section class="section" id="alertas">
         <div class="section__header">
             <h2 class="section__title">Alertas de la operación</h2>
             <a class="btn btn--outline btn--sm" href="/alerts">Ver todas</a>

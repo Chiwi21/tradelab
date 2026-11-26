@@ -5,14 +5,17 @@ from datetime import date
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError as PydanticValidationError
+from sqlalchemy.orm import Session
 
+from app.database import get_db
 from app.dependencies import get_billing_service
 from app.flash import flash
-from app.models import User
+from app.models import Payment, User
 from app.repositories.protocols import InvoiceFilters
 from app.routers.params import optional_int
 from app.schemas import InvoiceCreate, InvoiceOut, PaymentCreate, PaymentOut
 from app.security import require_admin
+from app.services.alert_hooks import refresh_operation_alerts
 from app.services.billing_service import BillingService
 from app.services.errors import NotFoundError, ValidationError
 from app.templating import templates
@@ -130,6 +133,7 @@ async def create_invoice(
     notes: str = Form(""),
     user: User = Depends(require_admin),
     service: BillingService = Depends(get_billing_service),
+    db: Session = Depends(get_db),
 ):
     values = {
         "operation_id": operation_id,
@@ -153,6 +157,7 @@ async def create_invoice(
         return _render_form(request, user, service, values, ["Revise las fechas y el impuesto."])
     except ValidationError as exc:
         return _render_form(request, user, service, values, exc.errors)
+    refresh_operation_alerts(db, invoice.operation_id)
     flash(request, f"Factura {invoice.number} creada.", "success")
     return RedirectResponse(f"/invoices/{invoice.id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -183,6 +188,7 @@ def add_payment(
     notes: str = Form(""),
     user: User = Depends(require_admin),
     service: BillingService = Depends(get_billing_service),
+    db: Session = Depends(get_db),
 ):
     try:
         data = PaymentCreate(
@@ -194,6 +200,7 @@ def add_payment(
             notes=notes or None,
         )
         service.add_payment(data, user.id)
+        refresh_operation_alerts(db, service.get(invoice_id).operation_id)
         flash(request, "Pago registrado correctamente.", "success")
     except (ValueError, PydanticValidationError):
         flash(request, "Revise el monto y la fecha del pago.", "error")
@@ -208,10 +215,17 @@ def delete_payment(
     payment_id: int,
     user: User = Depends(require_admin),
     service: BillingService = Depends(get_billing_service),
+    db: Session = Depends(get_db),
 ):
     # El repositorio conoce la factura; se obtiene antes de borrar para redirigir.
+    payment = db.get(Payment, payment_id)
+    operation_id = (
+        payment.invoice.operation_id if payment is not None and payment.invoice else None
+    )
     try:
         service.delete_payment(payment_id, user.id)
+        if operation_id is not None:
+            refresh_operation_alerts(db, operation_id)
         flash(request, "Pago eliminado.", "success")
     except (ValidationError, NotFoundError) as exc:
         flash(request, str(exc), "error")
@@ -224,8 +238,12 @@ def delete_invoice(
     invoice_id: int,
     user: User = Depends(require_admin),
     service: BillingService = Depends(get_billing_service),
+    db: Session = Depends(get_db),
 ):
+    invoice = service.get(invoice_id)
+    operation_id = invoice.operation_id
     service.delete_invoice(invoice_id, user.id)
+    refresh_operation_alerts(db, operation_id)
     flash(request, "Factura eliminada.", "success")
     return RedirectResponse("/invoices", status_code=status.HTTP_303_SEE_OTHER)
 

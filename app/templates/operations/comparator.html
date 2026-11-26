@@ -59,9 +59,12 @@
  <div class="tr-scenario-total"><span>Desembolso total</span><strong>$ {{ r.total|money }}</strong><small>$ {{ r.unit_total|money }} por unidad · {{ r.quantity }} unidades</small></div>
  <dl><div><dt>CBM</dt><dd>{{ r.cbm }}</dd></div><div><dt>Peso físico</dt><dd>{{ r.gross_weight }} kg</dd></div><div><dt>Peso volumétrico aéreo</dt><dd>{{ r.volumetric_weight }} kg</dd></div><div><dt>Base de cobro</dt><dd>{{ r.chargeable }} {{ r.chargeable_unit }}</dd></div><div><dt>Flete calculado</dt><dd>$ {{ r.freight|money }}</dd></div><div><dt>Recargos de carga</dt><dd>$ {{ r.freight_surcharges|money }}</dd></div><div><dt>Base CIF</dt><dd>$ {{ r.cif|money }}</dd></div><div><dt>Tributos</dt><dd>$ {{ r.taxes|money }}</dd></div><div><dt>Presupuesto</dt><dd>{% if r.within_budget %}Suficiente{% else %}Faltan $ {{ r.budget_shortfall|money }}{% endif %}</dd></div></dl>
  <p class="tr-fineprint">Tiempo: {{ r.transit_days ~ ' días cotizados' if r.transit_days else 'no cotizado' }}. El cálculo puede variar según ajustes de aduana.</p>
- <form method="post" action="/operations/{{ operation.id }}/comparar/{{ item.scenario.id }}/delete" onsubmit="return confirm('¿Eliminar el escenario?');"><button type="submit" class="tr-text-btn">Eliminar escenario</button></form></article>
+ <div class="tr-scenario-actions">
+ <form method="post" action="/operations/{{ operation.id }}/comparar/{{ item.scenario.id }}/convert"><button type="submit" class="tr-primary">Convertir en escenario de costo →</button></form>
+ <form method="post" action="/operations/{{ operation.id }}/comparar/{{ item.scenario.id }}/delete" onsubmit="return confirm('¿Eliminar el escenario?');"><button type="submit" class="tr-text-btn">Eliminar escenario</button></form>
+ </div></article>
  {% else %}<p>Este escenario contiene datos inválidos. Revísalo o elimínalo.</p>{% endif %}{% endfor %}</div>
- <p class="tr-fineprint">El escenario con menor desembolso no siempre es el de menor costo unitario si las cantidades son diferentes. Los precios, cantidades y tributos son supuestos o cotizaciones que introduces manualmente.</p>
+ <p class="tr-fineprint">El escenario con menor desembolso no siempre es el de menor costo unitario si las cantidades son diferentes. Los precios, cantidades y tributos son supuestos o cotizaciones que introduces manualmente. Convierte el escenario elegido en un escenario de costo para compararlo con las demás alternativas de la operación. <a href="/operations/{{ operation.id }}#costos">Ver escenarios de costo →</a></p>
  {% else %}<div class="tr-empty-scenarios">Todavía no has guardado escenarios. Crea el Escenario A con transporte aéreo y el B con marítimo para compararlos lado a lado.</div>{% endif %}
  </section>
 </section>

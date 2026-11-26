@@ -42,6 +42,51 @@ class CostService:
     def create_scenario(self, operation_id: int, name: str, description: str | None = None):
         return self.repository.create(operation_id, name, description)
 
+    def create_scenario_with_lines(
+        self,
+        operation_id: int,
+        name: str,
+        description: str | None,
+        lines: list[dict],
+    ):
+        """Crea un escenario completo en una sola transacción.
+
+        Cada línea indica un código de concepto y sus parámetros de cálculo. Si
+        un concepto no existe en el catálogo se omite, para que un catálogo
+        incompleto no rompa la conversión.
+        """
+        prepared = []
+        for line in lines:
+            concept = self.repository.concept_by_code(line["concept_code"])
+            if concept is None:
+                continue
+            quantity = line.get("quantity", Decimal("1"))
+            rate = line["rate"]
+            base = line.get("base_amount", Decimal("0"))
+            amount = self.calculate_amount(
+                line["calculation_type"], base=base, quantity=quantity, rate=rate
+            )
+            prepared.append(
+                (
+                    CostScenarioItemCreate(
+                        concept_id=concept.id,
+                        description=line.get("description") or concept.name,
+                        calculation_type=line["calculation_type"],
+                        rate=rate,
+                        quantity=quantity,
+                        base_amount=base,
+                    ),
+                    amount,
+                )
+            )
+        if not prepared:
+            raise ValueError(
+                "No se encontraron conceptos de costo para convertir el escenario."
+            )
+        return self.repository.create_with_items(
+            operation_id, name, description, prepared
+        )
+
     def add_line(self, scenario_id: int, data: CostScenarioItemCreate):
         scenario = self.repository.get(scenario_id)
         if scenario is None:

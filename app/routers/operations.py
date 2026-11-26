@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError as PydanticValidationError
 
 from app.constants import OPERATION_STATUS_FLOW, ROLE_ADMIN
+from app.access import ensure_operation_access
 from app.dependencies import (
     get_cost_service,
     get_document_service,
@@ -29,9 +31,11 @@ from app.schemas import (
     StatusChange,
 )
 from app.security import require_admin, require_login
+from app.services.alert_hooks import refresh_operation_alerts
 from app.services.cost_service import CostService
 from app.services.document_service import DocumentService
 from app.services.errors import NotFoundError, ValidationError
+from app.services.operation_dossier import build_dossier
 from app.services.operation_service import OperationService
 from app.templating import templates
 
@@ -137,6 +141,7 @@ def _render_form(
     values: dict,
     errors: list[str],
     operation=None,
+    prefilled: bool = False,
 ):
     context = service.form_context()
     return templates.TemplateResponse(
@@ -149,6 +154,9 @@ def _render_form(
             "operation": operation,
             "is_edit": operation is not None,
             "is_admin": user.role == ROLE_ADMIN,
+            "can_manage": user.role == ROLE_ADMIN
+            or (operation is not None and operation.user_id == user.id),
+            "prefilled": prefilled,
             "categories": CATEGORY_LABELS,
             "title": "Editar operación" if operation else "Nueva operación",
             "action_url": f"/operations/{operation.id}/edit" if operation else "/operations/new",
@@ -159,10 +167,29 @@ def _render_form(
     )
 
 
+def _prefill_values(quantity: str, unit_price: str, budget: str) -> dict:
+    """Copia cifras válidas de la calculadora al formulario, sin confiar en el texto."""
+    values = {"status": "PENDING", "operation_date": date.today().isoformat()}
+    for field, raw in (
+        ("project_quantity", quantity),
+        ("project_unit_price", unit_price),
+        ("project_budget", budget),
+    ):
+        text = (raw or "").strip()
+        if not text:
+            continue
+        try:
+            amount = Decimal(text)
+        except InvalidOperation:
+            continue
+        if amount.is_finite() and amount >= 0:
+            values[field] = text
+    return values
+
+
 def _get_for_user(service: OperationService, operation_id: int, user: User):
     operation = service.get(operation_id)
-    if user.role != ROLE_ADMIN and operation.user_id != user.id:
-        raise HTTPException(status_code=403, detail="No tiene acceso a esta operación")
+    ensure_operation_access(operation, user)
     return operation
 
 
@@ -204,11 +231,15 @@ def list_operations(
 @router.get("/operations/new")
 def new_operation_form(
     request: Request,
+    project_quantity: str = "",
+    project_unit_price: str = "",
+    project_budget: str = "",
     user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
 ):
+    values = _prefill_values(project_quantity, project_unit_price, project_budget)
     return _render_form(
-        request, user, service, {"status": "PENDING", "operation_date": date.today().isoformat()}, []
+        request, user, service, values, [], prefilled=len(values) > 2
     )
 
 
@@ -234,10 +265,16 @@ async def create_operation(
     except (ValueError, PydanticValidationError) as exc:
         return _render_form(request, user, service, values, [str(exc) or "Revise los datos del formulario."])
     try:
-        operation = service.create(data, user.id)
-        save_profile(db, operation.id, profile_data)
+        operation = service.create(data, user.id, commit=False)
+        save_profile(db, operation.id, profile_data, commit=False)
+        db.commit()
     except ValidationError as exc:
+        db.rollback()
         return _render_form(request, user, service, values, exc.errors)
+    except Exception:
+        db.rollback()
+        raise
+    refresh_operation_alerts(db, operation.id)
     flash(request, f"Operación {operation.code} creada. Consulta el diagnóstico regulatorio preliminar.", "success")
     return RedirectResponse(f"/operations/{operation.id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -263,6 +300,7 @@ def operation_detail(
             "user": user,
             "operation": operation,
             "is_admin": user.role == ROLE_ADMIN,
+            "can_manage": user.role == ROLE_ADMIN or operation.user_id == user.id,
             "checklist": checklist,
             "comparison": comparison,
             "savings": cost_service.savings(operation.id),
@@ -275,15 +313,38 @@ def operation_detail(
     )
 
 
+@router.get("/operations/{operation_id}/expediente")
+def operation_dossier(
+    request: Request,
+    operation_id: int,
+    user: User = Depends(require_login),
+    service: OperationService = Depends(get_operation_service),
+    document_service: DocumentService = Depends(get_document_service),
+):
+    """Vista de solo lectura que conecta todos los módulos de la operación."""
+    operation = _get_for_user(service, operation_id, user)
+    checklist = document_service.checklist(operation.id)
+    return templates.TemplateResponse(
+        request,
+        "operations/expediente.html",
+        {
+            "user": user,
+            "operation": operation,
+            "is_admin": user.role == ROLE_ADMIN,
+            **build_dossier(operation, checklist),
+        },
+    )
+
+
 @router.get("/operations/{operation_id}/edit")
 def edit_operation_form(
     request: Request,
     operation_id: int,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
     db: Session = Depends(get_db),
 ):
-    operation = service.get(operation_id)
+    operation = _get_for_user(service, operation_id, user)
     values = {
         "type": operation.type,
         "company_id": operation.company_id or "",
@@ -310,11 +371,11 @@ def edit_operation_form(
 async def update_operation(
     request: Request,
     operation_id: int,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
     db: Session = Depends(get_db),
 ):
-    operation = service.get(operation_id)
+    operation = _get_for_user(service, operation_id, user)
     form = await request.form()
     values = _form_values(form)
     try:
@@ -324,11 +385,19 @@ async def update_operation(
         return _render_form(
             request, user, service, values, ["Revise los datos del formulario."], operation
         )
+    if user.role != ROLE_ADMIN:
+        # El dueño puede corregir ruta, notas y diagnóstico, pero no
+        # reasignar la operación ni cambiar su estado desde este formulario.
+        data.type = operation.type
+        data.company_id = operation.company_id
+        data.user_id = operation.user_id
+        data.status = operation.status
     try:
         updated = service.update(operation_id, data, user.id)
         save_profile(db, operation_id, profile_data)
     except ValidationError as exc:
         return _render_form(request, user, service, values, exc.errors, operation)
+    refresh_operation_alerts(db, operation_id)
     flash(request, f"Operación {updated.code} actualizada correctamente.", "success")
     return RedirectResponse(f"/operations/{operation_id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -357,9 +426,11 @@ async def add_item(
     quantity: str = Form(...),
     unit_price: str = Form(...),
     description: str = Form(""),
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
+    db: Session = Depends(get_db),
 ):
+    _get_for_user(service, operation_id, user)
     try:
         item = OperationItemCreate(
             product_id=product_id,
@@ -368,6 +439,7 @@ async def add_item(
             description=description or None,
         )
         service.add_item(operation_id, item, user.id)
+        refresh_operation_alerts(db, operation_id)
         flash(request, "Producto agregado a la operación.", "success")
     except (ValidationError, ValueError) as exc:
         message = exc.errors[0] if isinstance(exc, ValidationError) else str(exc)
@@ -380,11 +452,14 @@ def remove_item(
     request: Request,
     operation_id: int,
     item_id: int,
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
+    db: Session = Depends(get_db),
 ):
+    _get_for_user(service, operation_id, user)
     try:
         service.remove_item(operation_id, item_id, user.id)
+        refresh_operation_alerts(db, operation_id)
         flash(request, "Ítem eliminado.", "success")
     except (ValidationError, ValueError) as exc:
         message = exc.errors[0] if isinstance(exc, ValidationError) else str(exc)
@@ -398,11 +473,14 @@ def change_status(
     operation_id: int,
     new_status: str = Form(..., alias="status"),
     note: str = Form(""),
-    user: User = Depends(require_admin),
+    user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
+    db: Session = Depends(get_db),
 ):
+    _get_for_user(service, operation_id, user)
     try:
         service.change_status(operation_id, new_status, user.id, note or None)
+        refresh_operation_alerts(db, operation_id)
         flash(request, "Estado de la operación actualizado.", "success")
     except (ValidationError, NotFoundError) as exc:
         message = exc.errors[0] if isinstance(exc, ValidationError) else str(exc)

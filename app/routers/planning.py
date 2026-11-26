@@ -7,10 +7,14 @@ from sqlalchemy.orm import Session
 from app.core.freight_estimator import compare_freight, MODES
 from app.core.import_estimator import number
 from app.core.regulatory import CATEGORY_LABELS, diagnose
+from app.access import ensure_operation_access
 from app.database import get_db
+from app.dependencies import get_cost_service
 from app.flash import flash
 from app.models import User, OperationTradeProfile, FreightComparison, Operation
 from app.security import require_login
+from app.services.cost_service import CostService
+from app.services.freight_conversion import DESCRIPTION_PREFIX, build_cost_lines
 from app.templating import templates
 from app.constants import ROLE_ADMIN
 
@@ -23,8 +27,7 @@ def get_owned_operation(db: Session, operation_id: int, user: User) -> Operation
     operation = db.get(Operation, operation_id)
     if operation is None:
         raise HTTPException(404, 'Operación inexistente.')
-    if user.role != ROLE_ADMIN and operation.user_id != user.id:
-        raise HTTPException(403, 'No tiene acceso a esta operación.')
+    ensure_operation_access(operation, user)
     return operation
 
 def parse_profile(form) -> dict:
@@ -47,14 +50,17 @@ def parse_profile(form) -> dict:
        'unit_price':number(form.get('project_unit_price','0'), 'Precio unitario'),
        'budget':number(form.get('project_budget','0'), 'Presupuesto')}
 
-def save_profile(db:Session, operation_id:int, payload:dict) -> None:
+def save_profile(db:Session, operation_id:int, payload:dict, commit:bool=True) -> None:
     existing=db.query(OperationTradeProfile).filter_by(operation_id=operation_id).first()
     if not existing:
         existing=OperationTradeProfile(operation_id=operation_id)
         db.add(existing)
     for field, value in payload.items():
         setattr(existing, field, value)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
 
 def detail_context(db: Session, operation_id:int) -> dict:
     profile=db.query(OperationTradeProfile).filter_by(operation_id=operation_id).first()
@@ -123,6 +129,51 @@ async def create_comparison(request:Request, operation_id:int, user:User=Depends
     db.commit()
     flash(request,f'Escenario «{name}» guardado. Compara el desembolso y costo unitario.', 'success')
     return RedirectResponse(f'/operations/{operation_id}/comparar',status_code=303)
+
+@router.post('/operations/{operation_id}/comparar/{scenario_id}/convert')
+def convert_comparison(
+    request: Request,
+    operation_id: int,
+    scenario_id: int,
+    user: User = Depends(require_login),
+    db: Session = Depends(get_db),
+    cost_service: CostService = Depends(get_cost_service),
+):
+    """Convierte un escenario de transporte guardado en un escenario de costo."""
+    get_owned_operation(db, operation_id, user)
+    scenario = db.get(FreightComparison, scenario_id)
+    if not scenario or scenario.operation_id != operation_id:
+        raise HTTPException(404, 'Escenario inexistente.')
+    try:
+        inputs = json.loads(scenario.inputs_json)
+        result = compare_freight(inputs)
+        lines = build_cost_lines(result, inputs)
+    except (ValueError, KeyError, TypeError):
+        flash(request, 'El escenario guardado no se puede convertir. Revísalo o elimínalo.', 'error')
+        return RedirectResponse(f'/operations/{operation_id}/comparar', status_code=303)
+    description = f'{DESCRIPTION_PREFIX} (escenario #{scenario.id}) · {result["mode_name"]}'
+    existing = next(
+        (s for s in cost_service.list_scenarios(operation_id) if s.description == description),
+        None,
+    )
+    if existing:
+        flash(request, f'Este escenario ya se convirtió como «{existing.name}».', 'info')
+        return RedirectResponse(f'/operations/{operation_id}#costos', status_code=303)
+    try:
+        created = cost_service.create_scenario_with_lines(
+            operation_id, f'{scenario.name} · costo', description, lines
+        )
+    except ValueError as exc:
+        flash(request, str(exc), 'error')
+        return RedirectResponse(f'/operations/{operation_id}/comparar', status_code=303)
+    flash(
+        request,
+        f'Escenario «{created.name}» creado con {len(created.items)} líneas. '
+        'Compáralo con tus otras alternativas de costo.',
+        'success',
+    )
+    return RedirectResponse(f'/operations/{operation_id}#costos', status_code=303)
+
 
 @router.post('/operations/{operation_id}/comparar/{scenario_id}/delete')
 def delete_comparison(operation_id:int, scenario_id:int, user:User=Depends(require_login),db:Session=Depends(get_db)):

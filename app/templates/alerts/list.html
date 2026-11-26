@@ -8,10 +8,10 @@
         <div>
             <p class="page__eyebrow">Monitoreo</p>
             <h1 class="page__title">Alertas de operación</h1>
-            <p class="page__subtitle">Operaciones estancadas, documentos faltantes o por vencer, facturas vencidas y embarques retrasados.</p>
+            <p class="page__subtitle">Operaciones estancadas, documentos faltantes o por vencer, facturas vencidas y embarques retrasados. Se recalculan automáticamente al guardar cambios en una operación.</p>
         </div>
         <form method="post" action="/alerts/generate">
-            <button class="btn btn--primary" type="submit">Evaluar reglas ahora</button>
+            <button class="btn btn--primary" type="submit">Recalcular todas</button>
         </form>
     </div>
 
@@ -72,8 +72,8 @@
     {% else %}
     <div class="empty-state">
         <h2>Sin alertas</h2>
-        <p>No hay alertas que coincidan con el filtro. Ejecute la evaluación para revisar las reglas de negocio.</p>
-        <form method="post" action="/alerts/generate"><button class="btn btn--primary" type="submit">Evaluar reglas</button></form>
+        <p>No hay alertas que coincidan con el filtro. Las alertas se recalculan al guardar cambios en una operación; use el botón para forzar una revisión global.</p>
+        <form method="post" action="/alerts/generate"><button class="btn btn--primary" type="submit">Recalcular todas</button></form>
     </div>
     {% endif %}
 </section>

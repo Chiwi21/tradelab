@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.constants import SHIPMENT_STATUSES
+from app.constants import ROLE_ADMIN, SHIPMENT_STATUSES
 from app.repositories.protocols import LogisticsRepository, OperationReader
 from app.schemas import ShipmentCreate, ShipmentUpdate
 from app.services.audit_service import AuditService
@@ -30,9 +30,13 @@ class LogisticsService:
     def get_by_operation(self, operation_id: int):
         return self.repository.get_by_operation(operation_id)
 
-    def form_context(self) -> dict:
+    def form_context(self, user=None) -> dict:
+        if user is not None and user.role != ROLE_ADMIN:
+            operations = self.operations.list_for_user(user.id)
+        else:
+            operations = self.operations.list()
         return {
-            "operations": self.operations.list(),
+            "operations": operations,
             "carriers": self.operations.list_carriers(),
             "ports": self.operations.list_ports(),
         }
@@ -45,26 +49,35 @@ class LogisticsService:
             errors.append("La llegada estimada no puede ser anterior a la salida.")
         return errors
 
-    def create(self, data: ShipmentCreate, actor_id: int | None):
+    def create(self, data: ShipmentCreate, actor_id: int | None, commit: bool = True):
         if self.operations.get(data.operation_id) is None:
             raise ValidationError(["La operación seleccionada no existe."])
         errors = self._validate(data.status, data.departure_date, data.estimated_arrival)
         if errors:
             raise ValidationError(errors)
         try:
-            shipment = self.repository.create(data)
+            shipment = self.repository.create(data, commit=False)
+            self.audit.log(
+                actor_id,
+                "CREATE",
+                "shipments",
+                shipment.id,
+                f"Embarque creado para la operación #{shipment.operation_id}",
+                commit=False,
+            )
+            if commit:
+                self.repository.commit()
         except ValueError as exc:
+            self.repository.rollback()
             raise ValidationError([str(exc)]) from exc
-        self.audit.log(
-            actor_id,
-            "CREATE",
-            "shipments",
-            shipment.id,
-            f"Embarque creado para la operación #{shipment.operation_id}",
-        )
+        except Exception:
+            self.repository.rollback()
+            raise
         return shipment
 
-    def update(self, shipment_id: int, data: ShipmentUpdate, actor_id: int | None):
+    def update(
+        self, shipment_id: int, data: ShipmentUpdate, actor_id: int | None, commit: bool = True
+    ):
         shipment = self.get(shipment_id)
         status = data.status or shipment.status
         departure = (
@@ -80,17 +93,32 @@ class LogisticsService:
         errors = self._validate(status, departure, arrival)
         if errors:
             raise ValidationError(errors)
-        updated = self.repository.update(shipment_id, data)
-        self.audit.log(
-            actor_id,
-            "UPDATE",
-            "shipments",
-            shipment_id,
-            f"Embarque de la operación #{updated.operation_id} actualizado",
-        )
+        try:
+            updated = self.repository.update(shipment_id, data, commit=False)
+            self.audit.log(
+                actor_id,
+                "UPDATE",
+                "shipments",
+                shipment_id,
+                f"Embarque de la operación #{updated.operation_id} actualizado",
+                commit=False,
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise
         return updated
 
-    def delete(self, shipment_id: int, actor_id: int | None) -> None:
+    def delete(self, shipment_id: int, actor_id: int | None, commit: bool = True) -> None:
         self.get(shipment_id)
-        self.repository.delete(shipment_id)
-        self.audit.log(actor_id, "DELETE", "shipments", shipment_id, "Embarque eliminado")
+        try:
+            self.repository.delete(shipment_id, commit=False)
+            self.audit.log(
+                actor_id, "DELETE", "shipments", shipment_id, "Embarque eliminado", commit=False
+            )
+            if commit:
+                self.repository.commit()
+        except Exception:
+            self.repository.rollback()
+            raise

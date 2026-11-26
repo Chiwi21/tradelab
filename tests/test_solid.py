@@ -89,32 +89,38 @@ class FakeOperationWriter:
         self.created = None
         self.status_changes = []
 
-    def create(self, data, changed_by_id=None):
+    def create(self, data, changed_by_id=None, commit=True):
         self.created = SimpleNamespace(id=99, code="OP-TEST-0099", status=data.status)
         return self.created
 
-    def update(self, operation_id, data, changed_by_id=None):
+    def update(self, operation_id, data, changed_by_id=None, commit=True):
         return SimpleNamespace(id=operation_id, code="OP-TEST-0099")
 
-    def delete(self, operation_id):
+    def delete(self, operation_id, commit=True):
         return None
 
-    def add_item(self, operation_id, data):
+    def add_item(self, operation_id, data, commit=True):
         return SimpleNamespace(id=1)
 
-    def remove_item(self, operation_id, item_id):
+    def remove_item(self, operation_id, item_id, commit=True):
         return None
 
-    def change_status(self, operation_id, new_status, changed_by_id, note=None):
+    def change_status(self, operation_id, new_status, changed_by_id, note=None, commit=True):
         self.status_changes.append((operation_id, new_status, changed_by_id, note))
         return SimpleNamespace(id=operation_id, code="OP-TEST-0099", status=new_status)
+
+    def commit(self):
+        return None
+
+    def rollback(self):
+        return None
 
 
 class FakeAuditService:
     def __init__(self):
         self.entries = []
 
-    def log(self, user_id, action, entity, entity_id=None, detail=None):
+    def log(self, user_id, action, entity, entity_id=None, detail=None, commit=True):
         self.entries.append((user_id, action, entity, entity_id, detail))
 
 
