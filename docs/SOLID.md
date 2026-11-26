@@ -36,12 +36,18 @@ operation = service.create(data, user.id)
 
 ```python
 # app/services/operation_service.py
-def create(self, data: OperationCreate, actor_id: int | None) -> tuple:
+def create(self, data: OperationCreate, actor_id: int | None, commit: bool = True):
     errors = self.validate(data)
     if errors:
         raise ValidationError(errors)
-    operation = self.writer.create(data, actor_id)
-    self.audit.log(actor_id, "CREATE", "operations", operation.id, ...)
+    try:
+        operation = self.writer.create(data, actor_id, commit=False)
+        self.audit.log(actor_id, "CREATE", "operations", operation.id, ..., commit=False)
+        if commit:
+            self.writer.commit()
+    except Exception:
+        self.writer.rollback()
+        raise
     return operation
 ```
 
@@ -135,10 +141,19 @@ class OperationReader(Protocol):
     # ...
 
 class OperationWriter(Protocol):
-    def create(self, data: OperationCreate, changed_by_id: int | None = None) -> Operation: ...
-    def update(self, operation_id: int, data: OperationUpdate, changed_by_id: int | None = None) -> Operation: ...
-    def delete(self, operation_id: int) -> None: ...
-    def add_item(self, operation_id: int, data: OperationItemCreate) -> OperationItem: ...
+    def create(
+        self, data: OperationCreate, changed_by_id: int | None = None, commit: bool = True
+    ) -> Operation: ...
+    def update(
+        self, operation_id: int, data: OperationUpdate,
+        changed_by_id: int | None = None, commit: bool = True,
+    ) -> Operation: ...
+    def delete(self, operation_id: int, commit: bool = True) -> None: ...
+    def add_item(
+        self, operation_id: int, data: OperationItemCreate, commit: bool = True
+    ) -> OperationItem: ...
+    def commit(self) -> None: ...
+    def rollback(self) -> None: ...
     # ...
 ```
 
@@ -217,18 +232,25 @@ inyectados. La prueba de integración usa una base SQLite temporal y
 python -m unittest discover -s tests -v
 ```
 
-Las pruebas de integración requieren `httpx2` (dependencia de desarrollo):
+Las pruebas de integración requieren `httpx` (dependencia de desarrollo):
 
 ```bash
 pip install -r requirements-dev.txt
 ```
 
-Resultado esperado:
+Resultado esperado (81 pruebas):
 
 - `tests/test_cedula.py`: validación de cédula ecuatoriana.
 - `tests/test_flows.py`: CRUD de catálogos, usuarios, operaciones, escenarios,
   documentos, embarques, facturas, pagos, alertas y permisos.
-- `tests/test_solid.py`: SRP, OCP, LSP, ISP y DIP.
+- `tests/test_solid.py`: SRP, OCP, LSP, ISP y DIP, sin base de datos.
+- `tests/test_transactions.py`: un solo commit por caso de uso y rollback total
+  cuando la auditoría falla.
+- `tests/test_owner_permissions.py`: el dueño gestiona su operación; los demás
+  reciben 403 y la facturación sigue siendo solo para administradores.
+- `tests/test_expediente.py`: indicadores, hitos, línea de tiempo y próxima acción.
+- `tests/test_calculator_flow.py`: la calculadora puede convertirse en operación.
+- `tests/test_integration_hooks.py`: alertas automáticas y cierre de solicitudes.
 
 ## Dónde mirar cada principio en el código
 

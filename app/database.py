@@ -67,7 +67,7 @@ def legacy_operations_table() -> bool:
 
 def init_database() -> None:
     """Crea las tablas y verifica que no se esté usando el esquema anterior."""
-    from app import models  # noqa: F401  (registra los 22 modelos en Base.metadata)
+    from app import models  # noqa: F401  (registra todos los modelos en Base.metadata)
 
     if legacy_operations_table():
         raise RuntimeError(
