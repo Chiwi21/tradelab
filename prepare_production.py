@@ -95,6 +95,28 @@ def seed_reference_data(db) -> None:
     db.commit()
 
 
+def refresh_demo_document_links(db) -> None:
+    """Unifica el enlace de los documentos de demostración antiguos.
+
+    Los registros sembrados antes apuntaban a `docs.tradelab.example`, un
+    dominio reservado que no existe y devolvía 404. Es idempotente: solo
+    reemplaza las URLs ficticias y respeta los enlaces reales ya guardados.
+    """
+    from app.models import Document
+    from seed import DEMO_DOCUMENT_URL
+
+    stale = (
+        db.query(Document)
+        .filter(Document.file_url.like("%.example%"))
+        .all()
+    )
+    for document in stale:
+        document.file_url = DEMO_DOCUMENT_URL
+    db.commit()
+    if stale:
+        print(f"Documentos de demostración reenlazados: {len(stale)}")
+
+
 def main() -> None:
     check_production_settings()
     ensure_schema_is_compatible()
@@ -105,6 +127,7 @@ def main() -> None:
         create_admin(db)
         db.commit()
         seed_reference_data(db)
+        refresh_demo_document_links(db)
     print("International Trade: base lista, administrador y catálogos mínimos inicializados.")
     print("No se crearon cuentas ni operaciones de demostración.")
 
