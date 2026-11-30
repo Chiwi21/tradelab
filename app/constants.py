@@ -84,6 +84,11 @@ COST_CATEGORIES = {
     COST_CATEGORY_OTHER: "Otros",
 }
 
+# Enlace público que abren los documentos de demostración.
+DEMO_DOCUMENT_URL = (
+    "https://drive.google.com/file/d/1CgdJ4FZqGnW1Qhgztw8B5noC2CcXkQN3/view?usp=sharing"
+)
+
 DOCUMENT_IMPORT = "IMPORT"
 DOCUMENT_EXPORT = "EXPORT"
 DOCUMENT_BOTH = "BOTH"

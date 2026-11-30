@@ -11,9 +11,9 @@ Uso:
 
 from __future__ import annotations
 
+from app.constants import DEMO_DOCUMENT_URL
 from app.database import SessionLocal
 from app.models import Document
-from seed import DEMO_DOCUMENT_URL
 
 
 def main() -> None:

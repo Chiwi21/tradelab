@@ -7,6 +7,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import BASE_DIR, SECRET_KEY, SESSION_MAX_AGE, APP_ENV
 from app.database import init_database
+from app.maintenance import repair_demo_document_links
 from app.routers import (
     admin,
     alerts,
@@ -25,6 +26,7 @@ from app.routers import (
 from app.templating import templates
 
 init_database()
+repair_demo_document_links()
 
 app = FastAPI(
     title="International Trade — Portal de comercio exterior",

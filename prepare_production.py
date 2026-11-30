@@ -102,8 +102,8 @@ def refresh_demo_document_links(db) -> None:
     dominio reservado que no existe y devolvía 404. Es idempotente: solo
     reemplaza las URLs ficticias y respeta los enlaces reales ya guardados.
     """
+    from app.constants import DEMO_DOCUMENT_URL
     from app.models import Document
-    from seed import DEMO_DOCUMENT_URL
 
     stale = (
         db.query(Document)

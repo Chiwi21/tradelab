@@ -25,6 +25,7 @@ from app.constants import (
     COST_CATEGORY_OTHER,
     COST_CATEGORY_PRODUCT,
     COST_CATEGORY_TAX,
+    DEMO_DOCUMENT_URL,
     DOC_APPROVED,
     DOC_PENDING,
     DOC_RECEIVED,
@@ -71,9 +72,6 @@ from app.security import hash_password
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "demo123")
-
-# Enlace de ejemplo que abren todos los documentos de demostración.
-DEMO_DOCUMENT_URL = "https://drive.google.com/file/d/1CgdJ4FZqGnW1Qhgztw8B5noC2CcXkQN3/view?usp=sharing"
 
 COUNTRIES = [
     ("ECU", "Ecuador"),
