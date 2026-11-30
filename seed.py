@@ -72,6 +72,9 @@ ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "demo123")
 
+# Enlace de ejemplo que abren todos los documentos de demostración.
+DEMO_DOCUMENT_URL = "https://drive.google.com/file/d/1CgdJ4FZqGnW1Qhgztw8B5noC2CcXkQN3/view?usp=sharing"
+
 COUNTRIES = [
     ("ECU", "Ecuador"),
     ("CHN", "China"),
@@ -524,7 +527,7 @@ def add_document(
         document_type_id=doc_type.id,
         name=f"{doc_type.name} · {operation.code}",
         status=status,
-        file_url=f"https://docs.tradelab.example/{operation.code.lower()}/{code.lower()}.pdf",
+        file_url=DEMO_DOCUMENT_URL,
         issue_date=date.today() - timedelta(days=issue_days_ago) if issue_days_ago is not None else None,
         expiry_date=date.today() + timedelta(days=expiry_days) if expiry_days is not None else None,
         notes="Documento de demostración",
