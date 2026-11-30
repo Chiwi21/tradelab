@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -79,7 +81,11 @@ def root(request: Request):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "app": "International Trade"}
+    return {
+        "status": "ok",
+        "app": "International Trade",
+        "commit": os.getenv("RENDER_GIT_COMMIT", "local")[:7],
+    }
 
 
 app.include_router(auth.router)
