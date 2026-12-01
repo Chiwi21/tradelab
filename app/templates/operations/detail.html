@@ -34,7 +34,7 @@
                 <label class="form__label">Cantidad</label>
                 <input class="form__input" name="quantity" type="number" step="0.01" min="0.01" value="1">
             </div>
-            <div class="form__col">
+            <div class="form__col" data-base-field>
                 <label class="form__label">Base para porcentaje</label>
                 <input class="form__input" name="base_amount" type="number" step="0.01" min="0" value="{{ operation.product_subtotal }}">
             </div>
@@ -300,7 +300,7 @@
                                     <span class="muted">{{ COST_CATEGORIES[item.concept.category] if item.concept else '' }}{% if item.description and item.concept and item.description != item.concept.name %} · {{ item.description }}{% endif %}</span>
                                 </td>
                                 <td>{{ CALCULATION_TYPES[item.calculation_type] }}</td>
-                                <td class="money">{{ item.base_amount|money }}</td>
+                                <td class="money">{% if item.calculation_type == 'PERCENTAGE' %}{{ item.base_amount|money }}{% else %}—{% endif %}</td>
                                 <td class="money">{{ symbol }} {{ item.amount|money }}</td>
                                 {% if is_admin %}
                                 <td>

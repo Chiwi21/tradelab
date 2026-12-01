@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
+from app.core.costing import money
 from app.database import Base, engine as app_engine, get_db
 from app.main import app
 from app.models import (
@@ -386,6 +387,65 @@ class TradeLabFlowTests(unittest.TestCase):
             db.expire_all()
             after = db.get(CostScenario, scenario_id).total
             self.assertEqual(after, before + Decimal("120"))
+        finally:
+            db.close()
+
+    def test_01d_cost_line_base_only_for_percentage(self):
+        """La base solo se guarda en las líneas de porcentaje."""
+        db = self.session()
+        try:
+            concept_id = db.query(CostConcept).first().id
+            scenario = db.query(CostScenario).first()
+            scenario_id = scenario.id
+            subtotal = db.get(Operation, scenario.operation_id).product_subtotal
+        finally:
+            db.close()
+
+        # Una línea fija con base enviada por el navegador se guarda en cero.
+        response = self.client.post(
+            f"/scenarios/{scenario_id}/items",
+            data={
+                "concept_id": str(concept_id),
+                "description": "Fija con base",
+                "calculation_type": CALC_FIXED,
+                "rate": "50",
+                "quantity": "1",
+                "base_amount": "18660",
+            },
+        )
+        self.assert_redirect(response)
+
+        db = self.session()
+        try:
+            db.expire_all()
+            scenario = db.get(CostScenario, scenario_id)
+            line = next(item for item in scenario.items if item.description == "Fija con base")
+            self.assertEqual(line.base_amount, Decimal("0"))
+            self.assertEqual(line.amount, Decimal("50"))
+        finally:
+            db.close()
+
+        # Una línea de porcentaje sin base toma el subtotal de la operación.
+        response = self.client.post(
+            f"/scenarios/{scenario_id}/items",
+            data={
+                "concept_id": str(concept_id),
+                "description": "Porcentaje sin base",
+                "calculation_type": CALC_PERCENTAGE,
+                "rate": "2",
+                "quantity": "1",
+                "base_amount": "0",
+            },
+        )
+        self.assert_redirect(response)
+
+        db = self.session()
+        try:
+            db.expire_all()
+            scenario = db.get(CostScenario, scenario_id)
+            line = next(item for item in scenario.items if item.description == "Porcentaje sin base")
+            self.assertEqual(line.base_amount, subtotal)
+            self.assertEqual(line.amount, money(subtotal * Decimal("2") / Decimal("100")))
         finally:
             db.close()
 

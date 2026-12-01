@@ -63,6 +63,8 @@ class CostService:
             quantity = line.get("quantity", Decimal("1"))
             rate = line["rate"]
             base = line.get("base_amount", Decimal("0"))
+            if line["calculation_type"] != "PERCENTAGE":
+                base = Decimal("0")
             amount = self.calculate_amount(
                 line["calculation_type"], base=base, quantity=quantity, rate=rate
             )
@@ -92,7 +94,11 @@ class CostService:
         if scenario is None:
             raise ValueError("Escenario no encontrado.")
         base = data.base_amount
-        if base == 0 and data.calculation_type == "PERCENTAGE":
+        if data.calculation_type != "PERCENTAGE":
+            # La base solo se usa en el cálculo por porcentaje; en los demás
+            # tipos se guarda en cero para no dejar datos sin significado.
+            base = Decimal("0")
+        elif base == 0:
             base = self.repository.product_subtotal(scenario.operation_id)
         amount = self.calculate_amount(
             data.calculation_type, base=base, quantity=data.quantity, rate=data.rate

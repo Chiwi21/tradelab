@@ -25,6 +25,23 @@
         }
         const calculation = form.querySelector('[name="calculation_type"]');
         const rate = form.querySelector('[name="rate"]');
+        const baseField = form.querySelector("[data-base-field]");
+        const baseInput = baseField ? baseField.querySelector("input") : null;
+
+        /* La base solo se usa en el cálculo por porcentaje. */
+        const syncBaseVisibility = () => {
+            if (!calculation) {
+                return;
+            }
+            const usesBase = calculation.value === "PERCENTAGE";
+            if (baseField) {
+                baseField.hidden = !usesBase;
+            }
+            if (baseInput) {
+                baseInput.disabled = !usesBase;
+            }
+        };
+
         select.addEventListener("change", () => {
             const option = select.selectedOptions[0];
             if (!option) {
@@ -36,7 +53,13 @@
             if (rate && option.dataset.rate) {
                 rate.value = option.dataset.rate;
             }
+            syncBaseVisibility();
         });
+
+        if (calculation) {
+            calculation.addEventListener("change", syncBaseVisibility);
+            syncBaseVisibility();
+        }
     });
 
     /* Abre el diálogo de impresión de la factura. */
