@@ -119,13 +119,6 @@ body {font-family: var(--font-ui); background:var(--it-bg); color:var(--it-text)
 .it-empty span {font-size:28px;display:block;color:#7da6dc;}
 .it-empty strong {display:block;margin-top:6px;color:#526685;font-size:12px;}
 .it-empty p {font-size:11px;margin:7px auto;}
-.it-roadmap {display:grid;gap:5px;}
-.it-roadmap>div {display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f3f8;}
-.it-roadmap>div>span:first-child {display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#edf4fe;color:#2562c5;font-size:10px;font-weight:800;flex:none;}
-.it-roadmap>div>div {flex:1;min-width:0;}
-.it-roadmap strong {display:block;font-size:12px;}
-.it-roadmap small {font-size:10px;color:#8d9cb0;}
-.it-roadmap-tag {font-size:9px;background:#f5f7fb;color:#8c9aac;border-radius:20px;padding:5px 7px;}
 /* Páginas nuevas */
 .it-content-page .it-panel {margin:0;}
 .it-form-grid {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(330px,.9fr);gap:17px;}
@@ -358,7 +351,7 @@ body.it-auth-page {background:linear-gradient(130deg,#143ba9 0%,#3640bd 47%,#422
 .it-logged .it-page-heading h1,.it-logged .it-panel-heading h2,.it-logged .it-page-heading p {color:#212121;}
 .it-logged .it-eyebrow,.it-logged .it-breadcrumb {color:#777;}
 .it-logged .it-panel,.it-logged .it-stat,.it-logged .section,.it-logged .kpi,
-.it-logged .filters,.it-logged .detail,.it-logged .form,.it-logged .it-tool,.it-logged .it-roadmap {background:#fff!important;background-image:none!important;border:1px solid #dededb!important;}
+.it-logged .filters,.it-logged .detail,.it-logged .form,.it-logged .it-tool {background:#fff!important;background-image:none!important;border:1px solid #dededb!important;}
 .it-logged .it-hero {background:#222!important;background-image:none!important;color:#fff;}
 .it-logged .it-hero:before {background:none!important;}
 .it-logged .it-hero h2,.it-logged .it-hero-kicker {color:#fff;}
@@ -371,8 +364,7 @@ body.it-auth-page {background:linear-gradient(130deg,#143ba9 0%,#3640bd 47%,#422
 .it-logged .it-tool,.it-logged .it-quick-illustration strong {color:#222!important;}
 .it-logged .it-tool:hover {border-color:#777!important;transform:none;}
 .it-logged .it-tool small,.it-logged .it-quick-illustration p {color:#666;}
-.it-logged .it-quick-illustration,.it-logged .it-state-pill,.it-logged .it-table th,
-.it-logged .it-roadmap>div>span:first-child,.it-logged .it-roadmap-tag {background:#f2f2f0!important;color:#303030!important;}
+.it-logged .it-quick-illustration,.it-logged .it-state-pill,.it-logged .it-table th {background:#f2f2f0!important;color:#303030!important;}
 .it-logged .it-quick-cta,.it-logged .it-main-button,.it-logged .btn--primary,
 .it-logged .form__actions .btn--primary {background:#222!important;color:#fff!important;border-color:#222!important;}
 .it-logged .it-quick-cta:hover,.it-logged .it-main-button:hover {background:#000!important;}
@@ -507,7 +499,7 @@ body.it-auth-page {background:#efefec!important;color:#202020;}
 .it-logged .it-table a,.it-logged .it-mini-label {color:#252525!important;}
 .it-logged .it-quick-points span {color:#555!important;}
 .it-logged .it-quick-points b {background:#ededeb!important;color:#252525!important;}
-.it-logged .it-roadmap-tag,.it-logged .it-stat small {color:#696969!important;}
+.it-logged .it-stat small {color:#696969!important;}
 /* Fotografía del acceso en blanco y negro, sin modificar los archivos originales. */
 .it-auth-page .it-login-slide-image {filter:grayscale(100%);}
 /* Acciones de las solicitudes de soporte en el panel de administración. */

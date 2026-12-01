@@ -28,14 +28,9 @@
       <a class="it-quick-cta" href="/herramientas/calculadora">Abrir calculadora <span>→</span></a><p class="it-quick-note">Los resultados son estimaciones, no una liquidación oficial.</p>
     </section>
   </div>
-  <div class="it-dashboard-grid it-dashboard-grid--bottom">
-    <section class="it-panel"><div class="it-panel-heading"><div><h2>Operaciones recientes</h2><p>{% if is_admin %}Actividad global de la plataforma{% else %}Operaciones asociadas a tu cuenta{% endif %}</p></div><a href="/operations">Ver todas →</a></div>
-      {% if recent_operations %}<div class="it-table-scroller"><table class="it-table"><thead><tr><th>Operación</th><th>Tipo</th><th>Estado</th><th>Valor productos</th></tr></thead><tbody>{% for op in recent_operations %}<tr><td><a href="/operations/{{ op.id }}">{{ op.code }}</a><small>{{ op.company.name if op.company else 'Sin empresa' }}</small></td><td>{{ OPERATION_TYPES.get(op.type, op.type) }}</td><td><span class="it-state-pill">{{ OPERATION_STATUSES.get(op.status, op.status) }}</span></td><td>$ {{ op.product_subtotal|money }}</td></tr>{% endfor %}</tbody></table></div>
-      {% else %}<div class="it-empty"><span>◫</span><strong>Aún no hay operaciones</strong><p>Las operaciones que se asignen a tu cuenta se mostrarán aquí.</p></div>{% endif %}
-    </section>
-    <section class="it-panel"><div class="it-panel-heading"><div><h2>Próximas funciones</h2><p>La hoja de ruta de International Trade</p></div><span class="it-mini-label">EN DESARROLLO</span></div>
-      <div class="it-roadmap"><div><span>01</span><div><strong>Operaciones y diagnóstico</strong><small>Guarda tu producto y consulta alertas.</small></div><span class="it-roadmap-tag">Disponible</span></div><div><span>02</span><div><strong>Clasificación arancelaria</strong><small>Consulta de subpartidas verificadas.</small></div><span class="it-roadmap-tag">Próximamente</span></div><div><span>03</span><div><strong>Comparador de escenarios</strong><small>En el detalle de cada operación.</small></div><span class="it-roadmap-tag">Disponible</span></div></div>
-    </section>
-  </div>
+  <section class="it-panel"><div class="it-panel-heading"><div><h2>Operaciones recientes</h2><p>{% if is_admin %}Actividad global de la plataforma{% else %}Operaciones asociadas a tu cuenta{% endif %}</p></div><a href="/operations">Ver todas →</a></div>
+    {% if recent_operations %}<div class="it-table-scroller"><table class="it-table"><thead><tr><th>Operación</th><th>Tipo</th><th>Estado</th><th>Valor productos</th></tr></thead><tbody>{% for op in recent_operations %}<tr><td><a href="/operations/{{ op.id }}">{{ op.code }}</a><small>{{ op.company.name if op.company else 'Sin empresa' }}</small></td><td>{{ OPERATION_TYPES.get(op.type, op.type) }}</td><td><span class="it-state-pill">{{ OPERATION_STATUSES.get(op.status, op.status) }}</span></td><td>$ {{ op.product_subtotal|money }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="it-empty"><span>◫</span><strong>Aún no hay operaciones</strong><p>Las operaciones que se asignen a tu cuenta se mostrarán aquí.</p></div>{% endif %}
+  </section>
 </div>
 {% endblock %}
