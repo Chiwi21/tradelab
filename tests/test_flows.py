@@ -241,6 +241,11 @@ class TradeLabFlowTests(unittest.TestCase):
         finally:
             db.close()
 
+        listing = self.client.get("/catalogs/cost-concepts")
+        self.assertEqual(listing.status_code, 200)
+        self.assertIn("Valor fijo", listing.text)
+        self.assertIn("Seguro", listing.text)
+
         response = self.client.post(
             f"/catalogs/cost-concepts/{concept_id}/edit",
             data={

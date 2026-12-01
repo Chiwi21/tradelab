@@ -67,11 +67,11 @@ class CatalogService:
         for obj in objects:
             values = []
             for attr, _label in spec.columns:
-                values.append(self._display_value(obj, attr))
+                values.append(self._display_value(spec, obj, attr))
             rows.append({"id": obj.id, "values": values, "obj": obj})
         return rows
 
-    def _display_value(self, obj: Any, attr: str) -> str:
+    def _display_value(self, spec: CatalogSpec, obj: Any, attr: str) -> str:
         if attr.endswith("_id"):
             relationship_name = attr[:-3]
             related = getattr(obj, relationship_name, None)
@@ -87,6 +87,9 @@ class CatalogService:
             return f"{value:,.2f}"
         if isinstance(value, date):
             return value.isoformat()
+        field = next((item for item in spec.fields if item.name == attr), None)
+        if field is not None and field.choices:
+            return dict(field.choices).get(str(value), str(value))
         return str(value)
 
     def save(
