@@ -14,6 +14,7 @@ import os
 import tempfile
 import unittest
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 os.environ["ADMIN_USERNAME"] = "admin"
@@ -44,6 +45,16 @@ from app.models import (
     Product,
     Shipment,
     User,
+)
+from app.constants import (
+    CALC_FIXED,
+    CALC_PERCENTAGE,
+    CARRIER_AIR,
+    COST_CATEGORY_CHARGES,
+    COST_CATEGORY_INSURANCE,
+    COST_CATEGORY_OTHER,
+    DOCUMENT_IMPORT,
+    PORT_AIRPORT,
 )
 from app.security import verify_password
 from app.user_validation import es_cedula_ecuatoriana_valida
@@ -202,6 +213,129 @@ class TradeLabFlowTests(unittest.TestCase):
         try:
             db.expire_all()
             self.assertIsNone(db.get(Product, product_id))
+        finally:
+            db.close()
+
+    def test_01b_catalog_select_options(self):
+        """Los catálogos con opciones de texto (no ids) también se guardan."""
+        response = self.client.post(
+            "/catalogs/cost-concepts/new",
+            data={
+                "code": "TST-SEG",
+                "name": "Seguro de prueba",
+                "calculation_type": CALC_FIXED,
+                "category": COST_CATEGORY_INSURANCE,
+                "default_rate": "120",
+                "is_active": "1",
+            },
+        )
+        self.assert_redirect(response)
+
+        db = self.session()
+        try:
+            concept = db.query(CostConcept).filter_by(code="TST-SEG").one()
+            concept_id = concept.id
+            self.assertEqual(concept.calculation_type, CALC_FIXED)
+            self.assertEqual(concept.category, COST_CATEGORY_INSURANCE)
+            self.assertEqual(concept.default_rate, Decimal("120"))
+        finally:
+            db.close()
+
+        response = self.client.post(
+            f"/catalogs/cost-concepts/{concept_id}/edit",
+            data={
+                "code": "TST-SEG",
+                "name": "Seguro de prueba editado",
+                "calculation_type": CALC_PERCENTAGE,
+                "category": COST_CATEGORY_CHARGES,
+                "default_rate": "1.5",
+                "is_active": "1",
+            },
+        )
+        self.assert_redirect(response)
+        db = self.session()
+        try:
+            db.expire_all()
+            updated = db.get(CostConcept, concept_id)
+            self.assertEqual(updated.calculation_type, CALC_PERCENTAGE)
+            self.assertEqual(updated.category, COST_CATEGORY_CHARGES)
+            self.assertEqual(updated.default_rate, Decimal("1.5"))
+        finally:
+            db.close()
+
+        # Una opción inexistente se rechaza con un mensaje entendible.
+        response = self.client.post(
+            "/catalogs/cost-concepts/new",
+            data={
+                "code": "TST-BAD",
+                "name": "Concepto inválido",
+                "calculation_type": "NO_EXISTE",
+                "category": COST_CATEGORY_OTHER,
+                "default_rate": "1",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("no es una opción válida", response.text)
+
+        # Tipos de documento: "Aplica a" también es una opción de texto.
+        response = self.client.post(
+            "/catalogs/document-types/new",
+            data={
+                "code": "TST-DOC",
+                "name": "Documento de prueba",
+                "applies_to": DOCUMENT_IMPORT,
+                "is_required": "1",
+            },
+        )
+        self.assert_redirect(response)
+        db = self.session()
+        try:
+            doc_type = db.query(DocumentType).filter_by(code="TST-DOC").one()
+            self.assertEqual(doc_type.applies_to, DOCUMENT_IMPORT)
+        finally:
+            db.close()
+
+        # Transportistas: select de texto sin clave foránea.
+        response = self.client.post(
+            "/catalogs/carriers/new",
+            data={
+                "name": "Aerolínea de prueba",
+                "code": "TST-AIR",
+                "carrier_type": CARRIER_AIR,
+                "is_active": "1",
+            },
+        )
+        self.assert_redirect(response)
+        db = self.session()
+        try:
+            carrier = db.query(Carrier).filter_by(code="TST-AIR").one()
+            self.assertEqual(carrier.carrier_type, CARRIER_AIR)
+        finally:
+            db.close()
+
+        # Puertos: mezcla una clave foránea (país) con una opción de texto.
+        db = self.session()
+        try:
+            country_id = db.query(Country).first().id
+        finally:
+            db.close()
+
+        response = self.client.post(
+            "/catalogs/ports/new",
+            data={
+                "country_id": str(country_id),
+                "name": "Aeropuerto de prueba",
+                "code": "TSTAP",
+                "port_type": PORT_AIRPORT,
+                "city": "Ciudad de prueba",
+            },
+        )
+        self.assert_redirect(response)
+        db = self.session()
+        try:
+            port = db.query(Port).filter_by(code="TSTAP").one()
+            self.assertEqual(port.port_type, PORT_AIRPORT)
+            self.assertEqual(port.country_id, country_id)
         finally:
             db.close()
 

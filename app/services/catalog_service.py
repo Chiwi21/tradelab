@@ -101,19 +101,31 @@ class CatalogService:
                 values[field.name] = raw is not None
                 continue
             raw = (raw or "").strip() if isinstance(raw, str) else raw
-            if field.kind == "select" or field.kind == "integer":
+            if field.kind == "integer" or (field.kind == "select" and field.options_source):
+                # Clave foránea: el formulario envía el id del registro como texto.
                 if raw in (None, ""):
                     if field.required:
                         errors.append(f"{field.label} es obligatorio.")
-                        values[field.name] = None
-                    else:
-                        values[field.name] = None
+                    values[field.name] = None
                     continue
                 try:
                     values[field.name] = int(raw)
                 except (TypeError, ValueError):
                     errors.append(f"{field.label} debe ser un número entero.")
                     values[field.name] = None
+            elif field.kind == "select":
+                # Opción declarada en el catálogo: FIXED, PRODUCT, AIRPORT...
+                if raw in (None, ""):
+                    if field.required:
+                        errors.append(f"{field.label} es obligatorio.")
+                    values[field.name] = None
+                    continue
+                valid = {value for value, _label in (field.choices or ())}
+                if valid and raw not in valid:
+                    errors.append(f"{field.label} no es una opción válida.")
+                    values[field.name] = None
+                else:
+                    values[field.name] = raw
             elif field.kind == "decimal":
                 if raw in (None, ""):
                     if field.required:
