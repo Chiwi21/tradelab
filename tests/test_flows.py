@@ -339,6 +339,51 @@ class TradeLabFlowTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_01c_admin_catalog_impact(self):
+        """El concepto creado en catálogos impacta el total de un escenario."""
+        response = self.client.post(
+            "/catalogs/cost-concepts/new",
+            data={
+                "code": "TST-IMPACTO",
+                "name": "Concepto de impacto",
+                "calculation_type": CALC_FIXED,
+                "category": COST_CATEGORY_CHARGES,
+                "default_rate": "120",
+                "is_active": "1",
+            },
+        )
+        self.assert_redirect(response)
+
+        db = self.session()
+        try:
+            concept_id = db.query(CostConcept).filter_by(code="TST-IMPACTO").one().id
+            scenario = db.query(CostScenario).first()
+            scenario_id = scenario.id
+            before = scenario.total
+        finally:
+            db.close()
+
+        response = self.client.post(
+            f"/scenarios/{scenario_id}/items",
+            data={
+                "concept_id": str(concept_id),
+                "description": "Línea creada desde el catálogo",
+                "calculation_type": CALC_FIXED,
+                "rate": "120",
+                "quantity": "1",
+                "base_amount": "0",
+            },
+        )
+        self.assert_redirect(response)
+
+        db = self.session()
+        try:
+            db.expire_all()
+            after = db.get(CostScenario, scenario_id).total
+            self.assertEqual(after, before + Decimal("120"))
+        finally:
+            db.close()
+
     def test_02_admin_user_crud(self):
         db = self.session()
         try:
