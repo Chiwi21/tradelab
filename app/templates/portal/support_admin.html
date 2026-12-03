@@ -3,42 +3,32 @@
 {% block content %}
 <section class="it-content-page">
   <div class="it-page-heading">
-    <div>
-      <span class="it-eyebrow">ADMINISTRACIÓN</span>
-      <h1>Solicitudes de soporte</h1>
-      <p>Consultas registradas por los usuarios. Márcalas como resueltas cuando estén atendidas.</p>
-    </div>
+    <div><span class="it-eyebrow">ADMINISTRACIÓN</span><h1>Solicitudes de soporte</h1><p>Lee las consultas y responde directamente en la cuenta del importador. Cierra cuando estén atendidas.</p></div>
     <span class="it-breadcrumb">{{ tickets|selectattr('status', 'equalto', 'OPEN')|list|length }} abiertas</span>
   </div>
   <div class="it-panel">
-    {% if tickets %}
-    <div class="it-tickets">
-      {% for ticket in tickets %}
-      <article class="it-admin-ticket">
-        <div>
-          <strong>#{{ ticket.id }} · {{ ticket.subject }}</strong>
-          <small>{{ ticket.user.full_name or ticket.user.username }} · {{ ticket.created_at|datefmt }} ·
-            {{ 'Abierta' if ticket.status == 'OPEN' else 'Resuelta' if ticket.status == 'CLOSED' else ticket.status }}
-          </small>
-          <p>{{ ticket.message }}</p>
-        </div>
-        <div class="it-ticket-actions">
-          {% if ticket.status == 'OPEN' %}
-          <form method="post" action="/admin/soporte/{{ ticket.id }}/close">
-            <button class="it-main-button" type="submit">Marcar resuelta</button>
-          </form>
-          {% else %}
-          <form method="post" action="/admin/soporte/{{ ticket.id }}/reopen">
-            <button class="it-ghost-button" type="submit">Reabrir</button>
-          </form>
-          {% endif %}
-        </div>
-      </article>
+    {% if tickets %}<div class="it-tickets it-support-list">
+    {% for ticket in tickets %}
+    <article class="it-support-thread">
+      <header class="it-support-heading"><div><strong>#{{ ticket.id }} · {{ ticket.subject }}</strong><small>{{ ticket.user.full_name or ticket.user.username }} · {{ ticket.created_at|datefmt }} · {{ 'Abierta' if ticket.status == 'OPEN' else 'Resuelta' }}</small></div></header>
+      <div class="it-support-message"><small>Consulta inicial del usuario</small><p>{{ ticket.message }}</p></div>
+      {% for reply in ticket.replies %}
+      <div class="it-support-message {{ 'it-support-message--admin' if reply.is_admin else '' }}">
+        <small>{{ 'Soporte / administrador' if reply.is_admin else 'Usuario' }} · {{ reply.created_at|datefmt('%Y-%m-%d %H:%M') }}</small><p>{{ reply.body }}</p>
+      </div>
       {% endfor %}
-    </div>
-    {% else %}
-    <div class="it-empty"><strong>No hay solicitudes todavía</strong></div>
-    {% endif %}
+      {% if ticket.status == 'OPEN' %}
+      <form class="it-support-reply" method="post" action="/admin/soporte/{{ ticket.id }}/reply">
+        <label class="it-field"><span>Responder al usuario</span><textarea name="message" required minlength="2" maxlength="3000" rows="3" placeholder="Escribe una resolución o haz una pregunta al importador..."></textarea></label>
+        <button class="it-main-button" type="submit">Enviar respuesta</button>
+      </form>
+      <form method="post" action="/admin/soporte/{{ ticket.id }}/close"><button class="it-ghost-button" type="submit">Marcar resuelta / cerrar solicitud</button></form>
+      {% else %}
+      <form method="post" action="/admin/soporte/{{ ticket.id }}/reopen"><button class="it-ghost-button" type="submit">Reabrir conversación</button></form>
+      {% endif %}
+    </article>
+    {% endfor %}</div>
+    {% else %}<div class="it-empty"><strong>No hay solicitudes todavía</strong></div>{% endif %}
   </div>
 </section>
 {% endblock %}

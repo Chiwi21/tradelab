@@ -509,3 +509,31 @@ body.it-auth-page {background:#efefec!important;color:#202020;}
 .it-ticket-actions .it-main-button {width:auto;justify-content:center;padding:9px 14px;font-size:11px;}
 .it-ghost-button {border:1px solid #cbd6e4;border-radius:9px;padding:9px 14px;background:#fff;color:#28405e;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;}
 .it-ghost-button:hover {border-color:#1a61db;color:#1a61db;}
+
+/* Conversaciones de soporte: vista importador y administrador. */
+.it-support-list {display:grid;gap:16px;}
+.it-support-thread {display:block!important;border:1px solid #e1e1df;padding:18px!important;background:#fff;}
+.it-support-heading {display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:12px;}
+.it-support-heading strong {font-size:14px;color:#191919;}
+.it-support-heading small {display:block;color:#777;margin-top:4px;}
+.it-support-message {border-left:3px solid #b3b3b3;padding:10px 13px;margin:9px 0;background:#f6f6f4;}
+.it-support-message--admin {border-left-color:#222;background:#f1f1ef;}
+.it-support-message small {font-size:11px;color:#595959;}
+.it-support-message p {white-space:pre-wrap;margin:6px 0 0;color:#222;overflow-wrap:anywhere;}
+.it-support-reply {margin:16px 0 10px;display:grid;gap:8px;}
+.it-support-reply textarea {width:100%;box-sizing:border-box;resize:vertical;}
+.it-support-reply button {justify-self:start;min-width:160px;}
+.it-support-thread > form {margin-bottom:7px;}
+@media (max-width:700px){.it-support-heading{flex-wrap:wrap;}.it-support-thread{padding:12px!important;}}
+
+/* V5: análisis de presupuestos con barras accesibles y sin librerías externas. */
+.it-budget-bars{display:flex;align-items:stretch;gap:10px;min-height:280px;margin:20px 0 34px;overflow-x:auto;border-bottom:1px solid #cfcac1;padding-bottom:10px}
+.it-budget-col{flex:1;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11px}
+.it-budget-bar-track{width:100%;height:204px;display:flex;align-items:flex-end;justify-content:center;background:#f7f5f1;border:1px solid #eee8df}
+.it-budget-bar{width:75%;background:#1d292f;min-height:0;transition:height .2s ease}
+.it-budget-amount{font-variant-numeric:tabular-nums;color:#26313a;white-space:nowrap}
+.it-budget-month{color:#666;font-variant-numeric:tabular-nums}
+.it-activity-tabs{display:flex;gap:8px;margin:16px 0 22px;border-bottom:1px solid #ddd;padding-bottom:10px}
+.it-activity-tabs a{display:inline-block;padding:8px 13px;border:1px solid #d8d4cb;text-decoration:none;color:#26313a}
+.it-activity-tabs a.is-active{background:#1f2325;color:#fff;border-color:#1f2325}
+@media(max-width:800px){.it-budget-bars{gap:8px}.it-budget-col{min-width:76px}}

@@ -160,7 +160,7 @@ class CatalogService:
         except IntegrityError:
             return [
                 "No se puede eliminar porque el registro está siendo usado por una operación, "
-                "producto o documento."
+                "producto u otro registro relacionado."
             ]
         except ValueError as exc:
             return [str(exc)]

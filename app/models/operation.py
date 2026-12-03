@@ -63,19 +63,6 @@ class Operation(Base):
     cost_scenarios: Mapped[list[CostScenario]] = relationship(
         back_populates="operation", cascade="all, delete-orphan"
     )
-    documents: Mapped[list[Document]] = relationship(
-        back_populates="operation", cascade="all, delete-orphan"
-    )
-    invoices: Mapped[list[Invoice]] = relationship(
-        back_populates="operation", cascade="all, delete-orphan"
-    )
-    alerts: Mapped[list[Alert]] = relationship(
-        back_populates="operation", cascade="all, delete-orphan"
-    )
-    shipment: Mapped[Shipment | None] = relationship(
-        back_populates="operation", uselist=False, cascade="all, delete-orphan"
-    )
-
     @property
     def product_subtotal(self) -> Decimal:
         return sum((item.subtotal for item in self.items), Decimal("0"))

@@ -7,22 +7,17 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.costing import money
 from app.models import (
-    Carrier,
     Company,
     CostConcept,
     CostScenario,
     CostScenarioItem,
     Currency,
-    Document,
-    DocumentType,
     Incoterm,
-    Invoice,
     Operation,
     OperationItem,
     OperationStatusHistory,
     Port,
     Product,
-    Shipment,
     User,
 )
 from app.repositories.protocols import OperationFilters
@@ -58,10 +53,6 @@ class SqlAlchemyOperationRepository:
             selectinload(Operation.cost_scenarios)
             .selectinload(CostScenario.items)
             .joinedload(CostScenarioItem.concept),
-            selectinload(Operation.documents).joinedload(Document.document_type),
-            selectinload(Operation.invoices).selectinload(Invoice.payments),
-            joinedload(Operation.shipment).joinedload(Shipment.carrier),
-            selectinload(Operation.alerts),
         )
 
     def list(self, filters: OperationFilters | None = None):
@@ -321,14 +312,6 @@ class SqlAlchemyOperationRepository:
             .options(joinedload(Product.category))
             .order_by(Product.name)
         ).unique().all()
-
-    def list_document_types(self):
-        return self.db.scalars(select(DocumentType).order_by(DocumentType.name)).all()
-
-    def list_carriers(self):
-        return self.db.scalars(
-            select(Carrier).where(Carrier.is_active.is_(True)).order_by(Carrier.name)
-        ).all()
 
     def list_cost_concepts(self):
         return self.db.scalars(

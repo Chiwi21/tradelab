@@ -40,8 +40,6 @@ class OperationService:
             "currencies": self.reader.list_currencies(),
             "incoterms": self.reader.list_incoterms(),
             "products": self.reader.list_products(),
-            "document_types": self.reader.list_document_types(),
-            "carriers": self.reader.list_carriers(),
             "cost_concepts": self.reader.list_cost_concepts(),
         }
 

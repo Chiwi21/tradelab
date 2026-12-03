@@ -41,7 +41,3 @@ class User(Base):
     status_changes: Mapped[list[OperationStatusHistory]] = relationship(
         back_populates="changed_by"
     )
-    uploaded_documents: Mapped[list[Document]] = relationship(
-        back_populates="uploaded_by"
-    )
-    resolved_alerts: Mapped[list[Alert]] = relationship(back_populates="resolved_by")

@@ -50,7 +50,6 @@ class Currency(Base):
     symbol: Mapped[str] = mapped_column(String(8), default="$")
 
     operations: Mapped[list[Operation]] = relationship(back_populates="currency")
-    invoices: Mapped[list[Invoice]] = relationship(back_populates="currency")
 
 
 class Category(Base):
@@ -105,17 +104,3 @@ class CostConcept(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     scenario_items: Mapped[list[CostScenarioItem]] = relationship(back_populates="concept")
-
-
-class DocumentType(Base):
-    __tablename__ = "document_types"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True)
-    name: Mapped[str] = mapped_column(String(120))
-    applies_to: Mapped[str] = mapped_column(String(10), default="BOTH")
-    is_required: Mapped[bool] = mapped_column(Boolean, default=False)
-    requires_expiry: Mapped[bool] = mapped_column(Boolean, default=False)
-    description: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-    documents: Mapped[list[Document]] = relationship(back_populates="document_type")

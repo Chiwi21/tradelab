@@ -2,17 +2,32 @@
 {% block title %}Inicio · International Trade{% endblock %}
 {% block content %}
 <div class="it-dashboard">
-  <div class="it-page-heading"><div><span class="it-eyebrow">PANEL PERSONAL</span><h1>Bienvenido, {{ (user.full_name or user.username).split(' ')[0] }} <span class="it-wave">✦</span></h1><p>Un lugar para consultar tus operaciones, organizar documentos y planificar el costo de una importación.</p></div><span class="it-breadcrumb">Inicio / Dashboard</span></div>
+  {% if is_admin %}
+  <div class="it-page-heading"><div><span class="it-eyebrow">PANEL ADMINISTRATIVO</span><h1>Supervisión de International Trade</h1><p>Supervisa operaciones, presupuestos declarados, consultas y actividad. Las simulaciones corresponden al importador.</p></div><span class="it-breadcrumb">Administración / Inicio</span></div>
+  <section class="it-panel it-tools-panel"><div class="it-panel-heading"><div><h2>Gestión de la plataforma</h2><p>Accede directamente a las tareas de supervisión.</p></div></div>
+    <div class="it-tool-grid">
+      <a class="it-tool" href="/admin/users"><strong>Usuarios y roles</strong><small>Revisa cuentas, datos y acceso de los usuarios.</small><span class="it-tool-action">Gestionar →</span></a>
+      <a class="it-tool" href="/operations"><strong>Operaciones</strong><small>Revisa la planificación y presupuestos por operación.</small><span class="it-tool-action">Supervisar →</span></a>
+
+      <a class="it-tool" href="/admin/costos"><strong>Costos y presupuestos</strong><small>Analiza los presupuestos declarados por los importadores.</small><span class="it-tool-action">Ver análisis →</span></a>
+      <a class="it-tool" href="/admin/actividad"><strong>Actividad de usuarios</strong><small>Consulta accesos, operaciones y acciones registradas.</small><span class="it-tool-action">Ver actividad →</span></a>
+      <a class="it-tool" href="/admin/soporte"><strong>Solicitudes de soporte</strong><small>Responde y resuelve las consultas de los usuarios.</small><span class="it-tool-action">Atender →</span></a>
+    </div>
+  </section>
+  {% else %}
+  <div class="it-page-heading"><div><span class="it-eyebrow">PANEL PERSONAL</span><h1>Bienvenido, {{ (user.full_name or user.username).split(' ')[0] }} <span class="it-wave">✦</span></h1><p>Un lugar para consultar tus operaciones, comparar alternativas y planificar el costo de una importación.</p></div><span class="it-breadcrumb">Inicio / Dashboard</span></div>
   <section class="it-hero" aria-labelledby="it-hero-title">
     <div class="it-hero-content"><span class="it-hero-kicker">INTERNATIONAL TRADE · ECUADOR</span><h2 id="it-hero-title">Tu próxima importación empieza con información clara.</h2><p>Compara costos estimados, entiende tus operaciones y toma decisiones mejor fundamentadas.</p><div class="it-hero-buttons"><a class="it-hero-primary" href="/herramientas/calculadora">Calcular importación <span>→</span></a><a class="it-hero-secondary" href="/informacion">Explorar recursos</a></div></div>
     <div class="it-hero-art" aria-hidden="true"><div class="it-map-dots"></div><div class="it-route it-route-a"></div><div class="it-route it-route-b"></div><span class="it-map-tag it-map-origin">CHINA</span><span class="it-map-tag it-map-destination">ECUADOR</span><div class="it-container-visual"><span></span><span></span><span></span><span></span></div><div class="it-hero-ship">▰</div><span class="it-floating-indicator">COMERCIO GLOBAL ↗</span></div>
   </section>
+  {% endif %}
   <div class="it-stats">
     <article class="it-stat"><span class="it-stat-icon it-stat-icon-blue">▦</span><div><span>Operaciones registradas</span><strong>{{ summary.operations_total }}</strong><small>{{ summary.operations_open }} en proceso</small></div></article>
     <article class="it-stat"><span class="it-stat-icon it-stat-icon-purple">▤</span><div><span>Productos del catálogo</span><strong>{{ summary.products }}</strong><small>Referencias disponibles</small></div></article>
-    <article class="it-stat"><span class="it-stat-icon it-stat-icon-green">$</span><div><span>Total facturado</span><strong>$ {{ summary.invoiced_total|money }}</strong><small>De operaciones registradas</small></div></article>
-    <article class="it-stat"><span class="it-stat-icon it-stat-icon-orange">!</span><div><span>Alertas abiertas</span><strong>{{ summary.open_alerts }}</strong><small>Requieren revisión</small></div></article>
+    <article class="it-stat"><span class="it-stat-icon it-stat-icon-green">$</span><div><span>Presupuesto declarado</span><strong>$ {{ summary.budget_total|money }}</strong><small>No es facturación ni ingreso real</small></div></article>
+    <article class="it-stat"><span class="it-stat-icon it-stat-icon-orange">◷</span><div><span>Operaciones en curso</span><strong>{{ summary.operations_open }}</strong><small>En planificación o proceso</small></div></article>
   </div>
+  {% if not is_admin %}
   <div class="it-dashboard-grid">
     <section class="it-panel it-tools-panel"><div class="it-panel-heading"><div><h2>Herramientas principales</h2><p>Explora los módulos de tu plataforma</p></div><span class="it-mini-label">CENTRO DE RECURSOS</span></div>
       <div class="it-tool-grid">
@@ -28,6 +43,7 @@
       <a class="it-quick-cta" href="/herramientas/calculadora">Abrir calculadora <span>→</span></a><p class="it-quick-note">Los resultados son estimaciones, no una liquidación oficial.</p>
     </section>
   </div>
+  {% endif %}
   <section class="it-panel"><div class="it-panel-heading"><div><h2>Operaciones recientes</h2><p>{% if is_admin %}Actividad global de la plataforma{% else %}Operaciones asociadas a tu cuenta{% endif %}</p></div><a href="/operations">Ver todas →</a></div>
     {% if recent_operations %}<div class="it-table-scroller"><table class="it-table"><thead><tr><th>Operación</th><th>Tipo</th><th>Estado</th><th>Valor productos</th></tr></thead><tbody>{% for op in recent_operations %}<tr><td><a href="/operations/{{ op.id }}">{{ op.code }}</a><small>{{ op.company.name if op.company else 'Sin empresa' }}</small></td><td>{{ OPERATION_TYPES.get(op.type, op.type) }}</td><td><span class="it-state-pill">{{ OPERATION_STATUSES.get(op.status, op.status) }}</span></td><td>$ {{ op.product_subtotal|money }}</td></tr>{% endfor %}</tbody></table></div>
     {% else %}<div class="it-empty"><span>◫</span><strong>Aún no hay operaciones</strong><p>Las operaciones que se asignen a tu cuenta se mostrarán aquí.</p></div>{% endif %}

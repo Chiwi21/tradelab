@@ -62,8 +62,8 @@ def render_user_form(
             "is_edit": editing,
             "companies": companies,
             "title": "Editar usuario" if editing else "Nuevo usuario",
-            "action_url": f"/admin/users/{target_id}/edit" if editing else "/admin/users/new",
-            "cancel_url": f"/admin/users/{target_id}" if editing else "/admin/users",
+            "action_url": f"/admin/users/{target_id}/edit",
+            "cancel_url": f"/admin/users/{target_id}",
         },
         status_code=status.HTTP_400_BAD_REQUEST if errors else status.HTTP_200_OK,
     )
@@ -108,72 +108,13 @@ def list_users(
     )
 
 
-@router.get("/admin/users/new")
-def new_user_form(
-    request: Request,
-    user: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-):
-    request.state.db = db
-    return render_user_form(request, user, {"is_active": True})
-
-
-@router.post("/admin/users/new")
-def create_user_html(
-    request: Request,
-    user_type: str = Form(...),
-    person_type: str = Form(...),
-    username: str = Form(...),
-    password: str = Form(...),
-    confirm_password: str = Form(...),
-    full_name: str = Form(""),
-    cedula: str = Form(""),
-    ruc: str = Form(""),
-    razon_social: str = Form(""),
-    company_id: str = Form(""),
-    is_active: str = Form(""),
-    admin: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-    audit: AuditService = Depends(get_audit_service),
-):
-    values, errors = validate_user_profile(
-        db,
-        role=user_type,
-        person_type=person_type,
-        username=username,
-        full_name=full_name,
-        cedula=cedula,
-        ruc=ruc,
-        razon_social=razon_social,
-    )
-    errors.extend(validate_password(password, confirm_password, required=True))
-    company_id_value, company_errors = _company_id(company_id)
-    errors.extend(company_errors)
-    if company_id_value is not None and db.get(Company, company_id_value) is None:
-        errors.append("La empresa seleccionada no existe.")
-    values.update({"user_type": user_type, "company_id": company_id or "", "is_active": bool(is_active)})
-    request.state.db = db
-    if errors:
-        return render_user_form(request, admin, values, errors)
-
-    account = User(
-        password_hash=hash_password(password),
-        company_id=company_id_value,
-        is_active=bool(is_active),
-        **values_without_form_role(values),
-    )
-    db.add(account)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        return render_user_form(
-            request, admin, values, ["El usuario, la cédula o el RUC ya están registrados."]
-        )
-    db.refresh(account)
-    audit.log(admin.id, "CREATE", "users", account.id, f"Usuario {account.username} creado")
-    flash(request, "Usuario creado correctamente.", "success")
-    return RedirectResponse("/admin/users", status_code=status.HTTP_303_SEE_OTHER)
+# La creación de cuentas se realiza exclusivamente desde el registro público.
+# Rutas de denegación explícita: sin ellas /admin/users/new coincide con
+# /admin/users/{user_id} y devolvería 422 en lugar de 404.
+@router.get("/admin/users/new", include_in_schema=False)
+@router.post("/admin/users/new", include_in_schema=False)
+def admin_creation_disabled(user: User = Depends(require_admin)):
+    raise HTTPException(status_code=404, detail="Las cuentas se crean en el registro público.")
 
 
 @router.get("/admin/users/{user_id}/edit")

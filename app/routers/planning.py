@@ -12,6 +12,7 @@ from app.database import get_db
 from app.dependencies import get_cost_service
 from app.flash import flash
 from app.models import User, OperationTradeProfile, FreightComparison, Operation
+from app.repositories.audit_repository import SqlAlchemyAuditRepository
 from app.security import require_login
 from app.services.cost_service import CostService
 from app.services.freight_conversion import DESCRIPTION_PREFIX, build_cost_lines
@@ -125,7 +126,11 @@ async def create_comparison(request:Request, operation_id:int, user:User=Depends
     except ValueError as exc:
         return templates.TemplateResponse(request,'operations/comparator.html',{'user':user,'operation':operation,
          **comparison_context(db,operation_id,values,str(exc))},status_code=400)
-    db.add(FreightComparison(operation_id=operation_id,name=name,mode=values['mode'],inputs_json=json.dumps(values)))
+    item = FreightComparison(operation_id=operation_id, name=name, mode=values['mode'], inputs_json=json.dumps(values))
+    db.add(item)
+    db.flush()
+    SqlAlchemyAuditRepository(db).log(user.id, 'CREATE', 'freight_comparisons', item.id,
+        f'Comparación {name} ({values["mode"]}) guardada en {operation.code}', commit=False)
     db.commit()
     flash(request,f'Escenario «{name}» guardado. Compara el desembolso y costo unitario.', 'success')
     return RedirectResponse(f'/operations/{operation_id}/comparar',status_code=303)
@@ -181,5 +186,7 @@ def delete_comparison(operation_id:int, scenario_id:int, user:User=Depends(requi
     scenario=db.get(FreightComparison,scenario_id)
     if not scenario or scenario.operation_id!=operation_id:
         raise HTTPException(404,'Escenario inexistente.')
+    SqlAlchemyAuditRepository(db).log(user.id, "DELETE", "freight_comparisons", scenario.id,
+        f"Comparación {scenario.name} eliminada de la operación #{operation_id}", commit=False)
     db.delete(scenario); db.commit()
     return RedirectResponse(f'/operations/{operation_id}/comparar',status_code=303)

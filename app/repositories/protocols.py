@@ -12,36 +12,23 @@ from typing import Any, Protocol, Sequence
 
 from app.catalog_specs import CatalogSpec
 from app.models import (
-    Alert,
     AuditLog,
-    Carrier,
     Company,
     CostConcept,
     CostScenario,
     Currency,
-    Document,
-    DocumentType,
     Incoterm,
-    Invoice,
     Operation,
     OperationItem,
-    Payment,
     Port,
     Product,
-    Shipment,
     User,
 )
 from app.schemas import (
     CostScenarioItemCreate,
-    DocumentCreate,
-    DocumentUpdate,
-    InvoiceCreate,
     OperationCreate,
     OperationItemCreate,
     OperationUpdate,
-    PaymentCreate,
-    ShipmentCreate,
-    ShipmentUpdate,
 )
 
 
@@ -55,40 +42,10 @@ class OperationFilters:
 
 
 @dataclass
-class DocumentFilters:
-    q: str = ""
-    status: str = ""
-    operation_id: int | None = None
-
-
-@dataclass
-class InvoiceFilters:
-    q: str = ""
-    status: str = ""
-    operation_id: int | None = None
-
-
-@dataclass
-class AlertFilters:
-    status: str = "OPEN"
-    severity: str = ""
-    operation_id: int | None = None
-
-
-@dataclass
 class AuditFilters:
     q: str = ""
     action: str = ""
     entity: str = ""
-
-
-@dataclass
-class ChecklistEntry:
-    document_type: DocumentType
-    document: Document | None
-    status: str
-    is_complete: bool
-    expiry_date: date | None = None
 
 
 class OperationReader(Protocol):
@@ -101,8 +58,6 @@ class OperationReader(Protocol):
     def list_currencies(self) -> Sequence[Currency]: ...
     def list_incoterms(self) -> Sequence[Incoterm]: ...
     def list_products(self) -> Sequence[Product]: ...
-    def list_document_types(self) -> Sequence[DocumentType]: ...
-    def list_carriers(self) -> Sequence[Carrier]: ...
     def list_cost_concepts(self) -> Sequence[CostConcept]: ...
     def list_for_user(self, user_id: int) -> Sequence[Operation]: ...
 
@@ -164,63 +119,6 @@ class CostRepository(Protocol):
     def product_subtotal(self, operation_id: int) -> Any: ...
 
 
-class DocumentRepository(Protocol):
-    def list(self, filters: DocumentFilters | None = None) -> Sequence[Document]: ...
-    def get(self, document_id: int) -> Document | None: ...
-    def create(
-        self,
-        data: DocumentCreate,
-        uploaded_by_id: int | None = None,
-        commit: bool = True,
-    ) -> Document: ...
-    def update(
-        self, document_id: int, data: DocumentUpdate, commit: bool = True
-    ) -> Document: ...
-    def delete(self, document_id: int, commit: bool = True) -> None: ...
-    def checklist(self, operation_id: int) -> list[ChecklistEntry]: ...
-    def pending_count(self) -> int: ...
-    def commit(self) -> None: ...
-    def rollback(self) -> None: ...
-
-
-class BillingRepository(Protocol):
-    def list(self, filters: InvoiceFilters | None = None) -> Sequence[Invoice]: ...
-    def get(self, invoice_id: int) -> Invoice | None: ...
-    def create(self, data: InvoiceCreate, commit: bool = True) -> Invoice: ...
-    def delete(self, invoice_id: int, commit: bool = True) -> None: ...
-    def add_payment(self, data: PaymentCreate, commit: bool = True) -> Payment: ...
-    def delete_payment(self, payment_id: int, commit: bool = True) -> None: ...
-    def refresh_status(self, invoice_id: int) -> Invoice: ...
-    def commit(self) -> None: ...
-    def rollback(self) -> None: ...
-
-
-class LogisticsRepository(Protocol):
-    def list(self) -> Sequence[Shipment]: ...
-    def get(self, shipment_id: int) -> Shipment | None: ...
-    def get_by_operation(self, operation_id: int) -> Shipment | None: ...
-    def create(self, data: ShipmentCreate, commit: bool = True) -> Shipment: ...
-    def update(
-        self, shipment_id: int, data: ShipmentUpdate, commit: bool = True
-    ) -> Shipment: ...
-    def delete(self, shipment_id: int, commit: bool = True) -> None: ...
-    def commit(self) -> None: ...
-    def rollback(self) -> None: ...
-
-
-class AlertRepository(Protocol):
-    def list(self, filters: AlertFilters | None = None) -> Sequence[Alert]: ...
-    def get(self, alert_id: int) -> Alert | None: ...
-    def upsert(self, fingerprint: str, values: dict[str, Any], commit: bool = True) -> Alert: ...
-    def resolve_stale(
-        self, operation_id: int, keep_fingerprints: set[str], user_id: int | None = None
-    ) -> int: ...
-    def resolve(self, alert_id: int, user_id: int | None) -> Alert: ...
-    def open_count(self) -> int: ...
-    def commit(self) -> None: ...
-    def rollback(self) -> None: ...
-
-
 class AuditRepository(Protocol):
     def log(
         self,
@@ -246,7 +144,3 @@ class DashboardRepository(Protocol):
     def top_products(
         self, limit: int = 5, user_id: int | None = None
     ) -> list[dict[str, Any]]: ...
-    def upcoming_shipments(
-        self, limit: int = 5, user_id: int | None = None
-    ) -> Sequence[Shipment]: ...
-    def open_alerts(self, limit: int = 6, user_id: int | None = None) -> Sequence[Alert]: ...

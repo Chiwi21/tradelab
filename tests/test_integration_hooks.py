@@ -21,10 +21,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base, get_db
 from app.main import app
-from app.models import Alert, DocumentType, Operation, SupportTicket, User
+from app.models import Operation, SupportTicket, User
 from seed import (
     create_admin,
-    generate_alerts,
     seed_catalogs,
     seed_demo_operations,
     seed_users,
@@ -55,7 +54,6 @@ class ModuleIntegrationTests(unittest.TestCase):
             catalog_data = seed_catalogs(db)
             demo_users = seed_users(db, catalog_data)
             seed_demo_operations(db, catalog_data, demo_users)
-            generate_alerts(db)
         finally:
             db.close()
 
@@ -83,106 +81,8 @@ class ModuleIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 303, response.text)
 
-    def test_creating_operation_generates_its_alerts_automatically(self):
-        self._login("carlos.import")
-        response = self.client.post(
-            "/operations/new", data={"type": "IMPORT", "status": "PENDING"}
-        )
-        self.assertEqual(response.status_code, 303, response.text)
-        operation_id = int(response.headers["location"].rstrip("/").split("/")[-1])
 
-        db = self.Session()
-        try:
-            alerts = (
-                db.query(Alert).filter(Alert.operation_id == operation_id).all()
-            )
-            self.assertGreater(len(alerts), 0)
-        finally:
-            db.close()
 
-    def test_status_change_refreshes_alerts_of_that_operation(self):
-        self._login("alfredo1")
-        db = self.Session()
-        try:
-            operation = (
-                db.query(Operation)
-                .join(User)
-                .filter(User.username == "alfredo1")
-                .order_by(Operation.id)
-                .first()
-            )
-            operation_id = operation.id
-            operation.status = "PENDING"
-            db.query(Alert).filter(Alert.operation_id == operation_id).delete()
-            db.commit()
-            self.assertEqual(
-                db.scalar(
-                    select(func.count())
-                    .select_from(Alert)
-                    .where(Alert.operation_id == operation_id)
-                ),
-                0,
-            )
-        finally:
-            db.close()
-
-        response = self.client.post(
-            f"/operations/{operation_id}/status",
-            data={"status": "IN_PROGRESS", "note": "Cambio de prueba"},
-        )
-        self.assertEqual(response.status_code, 303, response.text)
-
-        db = self.Session()
-        try:
-            self.assertGreater(
-                db.scalar(
-                    select(func.count())
-                    .select_from(Alert)
-                    .where(Alert.operation_id == operation_id)
-                ),
-                0,
-            )
-        finally:
-            db.close()
-
-    def test_adding_a_required_document_resolves_its_alert(self):
-        self._login("carlos.import")
-        created = self.client.post(
-            "/operations/new", data={"type": "IMPORT", "status": "PENDING"}
-        )
-        self.assertEqual(created.status_code, 303, created.text)
-        operation_id = int(created.headers["location"].rstrip("/").split("/")[-1])
-
-        db = self.Session()
-        try:
-            document_type = (
-                db.query(DocumentType).filter(DocumentType.code == "FACTURA_COM").one()
-            )
-            document_type_id = document_type.id
-            fingerprint = f"missing:{operation_id}:{document_type_id}"
-            alert = db.query(Alert).filter(Alert.fingerprint == fingerprint).one()
-            self.assertEqual(alert.status, "OPEN")
-        finally:
-            db.close()
-
-        response = self.client.post(
-            "/documents/new",
-            data={
-                "operation_id": operation_id,
-                "document_type_id": document_type_id,
-                "name": "Factura comercial de prueba",
-                "status": "APPROVED",
-                "issue_date": date.today().isoformat(),
-            },
-        )
-        self.assertEqual(response.status_code, 303, response.text)
-
-        db = self.Session()
-        try:
-            alert = db.query(Alert).filter(Alert.fingerprint == fingerprint).one()
-            self.assertEqual(alert.status, "RESOLVED")
-        finally:
-            db.close()
 
     def test_admin_can_close_and_reopen_a_ticket(self):
         self._login("carlos.import")

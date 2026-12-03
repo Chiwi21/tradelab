@@ -7,32 +7,28 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import BASE_DIR, SECRET_KEY, SESSION_MAX_AGE, APP_ENV
 from app.database import init_database
-from app.maintenance import repair_demo_document_links
 from app.routers import (
     admin,
-    alerts,
+    activity,
     audit,
     auth,
-    billing,
     catalogs,
     costs,
     dashboard,
-    documents,
-    logistics,
     operations,
     portal,
     planning,
+    budgets,
 )
 from app.templating import templates
 
 init_database()
-repair_demo_document_links()
 
 app = FastAPI(
     title="International Trade — Portal de comercio exterior",
     description=(
         "Portal de comercio exterior: operaciones, "
-        "escenarios de costo, documentos, embarques, facturación y alertas."
+        "escenarios de costo, análisis de presupuestos y actividad de usuarios."
     ),
     version="2.0.0",
 )
@@ -96,10 +92,8 @@ app.include_router(portal.router)
 app.include_router(operations.router)
 app.include_router(planning.router)
 app.include_router(costs.router)
-app.include_router(documents.router)
-app.include_router(logistics.router)
-app.include_router(billing.router)
-app.include_router(alerts.router)
+app.include_router(budgets.router)
+app.include_router(activity.router)
 app.include_router(catalogs.router)
 app.include_router(admin.router)
 app.include_router(audit.router)

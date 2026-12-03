@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Costos y presupuestos · International Trade{% endblock %}
+{% block content %}
+<section class="page it-budget-page">
+  <div class="page__header"><div>
+    <p class="page__eyebrow">ANÁLISIS DE DEMANDA</p>
+    <h1 class="page__title">Costos y presupuestos</h1>
+    <p class="page__subtitle">Presupuestos que los importadores declaran al crear operaciones. No son pagos, ingresos de la plataforma ni ventas verificadas.</p>
+  </div></div>
+  <div class="tr-legal-banner" role="note"><b>Indicador de intención:</b> estas cifras describen proyectos declarados por usuarios. No representan dinero recibido, compromisos de compra ni previsiones de ingresos por suscripción.</div>
+  <div class="kpi-grid kpi-grid--compact">
+    <article class="kpi"><span class="kpi__label">Presupuesto total declarado</span><strong class="kpi__value">$ {{ insights.total|money }}</strong><small class="kpi__hint">Operaciones de importación</small></article>
+    <article class="kpi"><span class="kpi__label">Operaciones con presupuesto</span><strong class="kpi__value">{{ insights.operations_with_budget }}</strong><small class="kpi__hint">Importe superior a cero</small></article>
+    <article class="kpi"><span class="kpi__label">Importadores distintos</span><strong class="kpi__value">{{ insights.distinct_importers }}</strong><small class="kpi__hint">Usuarios con operaciones presupuestadas</small></article>
+    <article class="kpi"><span class="kpi__label">Presupuesto medio</span><strong class="kpi__value">$ {{ insights.average_budget|money }}</strong><small class="kpi__hint">Por operación presupuestada</small></article>
+  </div>
+  <section class="section it-budget-chart">
+    <div class="section__header"><div><h2 class="section__title">Presupuestos declarados por mes</h2>
+    <p class="section__subtitle">Agrupados según el mes en que se creó cada operación. La suma del período puede diferir del total histórico.</p></div>
+      <form method="get" action="/admin/costos"><label class="form__label" for="months">Período</label><select id="months" name="months" class="form__input" onchange="this.form.submit()">
+        {% for n in [6,12,24] %}<option value="{{ n }}" {% if months == n %}selected{% endif %}>{{ n }} meses</option>{% endfor %}
+      </select></form>
+    </div>
+    <div class="it-budget-bars" role="img" aria-label="Serie mensual de presupuestos declarados">
+      {% for point in insights.series %}
+      <div class="it-budget-col"><span class="it-budget-amount">${{ point.amount|money }}</span><div class="it-budget-bar-track"><div class="it-budget-bar" style="height:{{ point.percent|round(1) }}%" title="{{ point.month }}: ${{ point.amount|money }}"></div></div><span class="it-budget-month">{{ point.month[5:] }}/{{ point.month[2:4] }}</span></div>
+      {% endfor %}
+    </div>
+    <div class="table-wrapper"><table class="table table--compact"><thead><tr><th>Mes</th><th>Operaciones con presupuesto</th><th>Total declarado</th><th>Acumulado del período</th></tr></thead><tbody>
+      {% for point in insights.series %}<tr><td>{{ point.month }}</td><td>{{ point.operations }}</td><td>$ {{ point.amount|money }}</td><td>$ {{ point.cumulative|money }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <section class="section"><h2 class="section__title">Cómo interpretar estos datos</h2><p>El total refleja intenciones presupuestarias. Un mismo usuario puede registrar más de una operación. Si se edita su presupuesto, la serie histórica se recalcula con el importe actual; no es un historial inmutable de movimientos de dinero.</p><p>Una posible suscripción será un proyecto futuro y necesita validar intención de pago, frecuencia de uso y valor de las herramientas. Estos importes no equivalen a ingresos potenciales garantizados.</p></section>
+</section>
+{% endblock %}

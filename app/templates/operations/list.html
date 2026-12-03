@@ -8,7 +8,7 @@
         <div>
             <p class="page__eyebrow">Planificación</p>
             <h1 class="page__title">Operaciones de comercio exterior</h1>
-            <p class="page__subtitle">Importaciones y exportaciones con productos, escenarios de costo, documentos y seguimiento.</p>
+            <p class="page__subtitle">Importaciones y exportaciones con presupuesto, productos y alternativas de costo.</p>
         </div>
         <a class="btn btn--primary" href="/operations/new">+ Nueva operación</a>
     </div>
@@ -105,7 +105,7 @@
     {% else %}
     <div class="empty-state">
         <h2>No hay operaciones</h2>
-        <p>Cree la primera operación para comenzar a planificar costos, documentos y embarques.</p>
+        <p>Cree la primera operación para comenzar a planificar costos y comparar alternativas de transporte.</p>
         {% if is_admin %}<a class="btn btn--primary" href="/operations/new">Crear operación</a>{% endif %}
     </div>
     {% endif %}

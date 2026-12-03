@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Actividad de usuarios · International Trade{% endblock %}
+{% block content %}
+<section class="page">
+  <div class="page__header"><div><p class="page__eyebrow">SUPERVISIÓN</p><h1 class="page__title">Actividad de usuarios</h1>
+  <p class="page__subtitle">Registro de acciones realizadas en la plataforma: accesos, operaciones y comparaciones guardadas.</p></div></div>
+  <form class="filters" method="get" action="/admin/actividad"><div class="filters__grid">
+    <div class="filters__field"><label class="form__label" for="q">Buscar usuario o detalle</label><input class="form__input" id="q" name="q" type="search" value="{{ q }}" placeholder="Usuario, operación o acción..."></div>
+    <div class="filters__field"><label class="form__label" for="action">Acción</label><select class="form__input" id="action" name="action"><option value="">Todas</option>{% for a in ['LOGIN','LOGOUT','CREATE','UPDATE','DELETE','STATUS_CHANGE'] %}<option value="{{ a }}" {% if action==a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+    <div class="filters__actions"><button class="btn btn--primary" type="submit">Filtrar</button><a class="btn btn--outline" href="/admin/actividad">Limpiar</a></div>
+  </div></form>
+  {% if activity %}<div class="table-wrapper"><table class="table table--compact"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Actividad</th></tr></thead><tbody>
+  {% for a in activity %}<tr><td>{{ a.created_at|datefmt('%Y-%m-%d %H:%M') }}</td><td>{{ a.user.username if a.user else 'Sistema' }}</td><td><span class="chip chip--info">{{ a.action }}</span></td><td>{{ a.detail or (a.entity ~ ' #' ~ a.entity_id) }}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="empty">No se encontraron acciones para este filtro.</p>{% endif %}
+  <p class="muted">Se registran las acciones instrumentadas en el código; no todos los clics o simulaciones sin guardar.</p>
+</section>
+{% endblock %}

@@ -68,7 +68,7 @@
             <a class="btn btn--primary" href="/operations/{{ operation.id }}/edit">Editar</a>
             {% endif %}
             {% if is_admin %}
-            <form method="post" action="/operations/{{ operation.id }}/delete" onsubmit="return confirm('¿Eliminar la operación {{ operation.code }}? Se eliminarán sus ítems, escenarios, documentos y facturas.');">
+            <form method="post" action="/operations/{{ operation.id }}/delete" onsubmit="return confirm('¿Eliminar la operación {{ operation.code }}? Se eliminarán sus productos y escenarios de costos.');">
                 <button class="btn btn--danger" type="submit">Eliminar</button>
             </form>
             {% endif %}
@@ -133,16 +133,6 @@
             <span class="kpi__label">Ahorro potencial</span>
             <strong class="kpi__value">{{ symbol }} {{ savings|money }}</strong>
             <span class="kpi__hint">Mejor vs. peor escenario</span>
-        </article>
-        <article class="kpi {% if approved_documents < checklist|length %}kpi--warning{% endif %}">
-            <span class="kpi__label">Documentos aprobados</span>
-            <strong class="kpi__value">{{ approved_documents }} / {{ checklist|length }}</strong>
-            <span class="kpi__hint">Checklist de la operación</span>
-        </article>
-        <article class="kpi {% if open_alerts %}kpi--danger{% endif %}">
-            <span class="kpi__label">Alertas abiertas</span>
-            <strong class="kpi__value">{{ open_alerts|length }}</strong>
-            <span class="kpi__hint">Requieren revisión</span>
         </article>
     </div>
 
@@ -361,187 +351,6 @@
         {% endif %}
     </section>
 
-    <section class="section" id="documentos">
-        <div class="section__header">
-            <div>
-                <h2 class="section__title">Documentos y checklist</h2>
-                <p class="section__subtitle">Documentos obligatorios según el tipo de operación, con estado y vencimiento.</p>
-            </div>
-            {% if can_manage %}<a class="btn btn--outline btn--sm" href="/documents/new?operation_id={{ operation.id }}">+ Registrar documento</a>{% endif %}
-        </div>
-        {% if checklist %}
-        <div class="table-wrapper">
-            <table class="table table--compact">
-                <thead><tr><th>Documento</th><th>Obligatorio</th><th>Estado</th><th>Vencimiento</th><th>Archivo</th>{% if can_manage %}<th></th>{% endif %}</tr></thead>
-                <tbody>
-                    {% for entry in checklist %}
-                    <tr>
-                        <td>
-                            <strong>{{ entry.document_type.name }}</strong>
-                            <span class="muted">{{ entry.document_type.code }}{% if entry.document_type.requires_expiry %} · controla vencimiento{% endif %}</span>
-                        </td>
-                        <td>{{ 'Sí' if entry.document_type.is_required else 'No' }}</td>
-                        <td><span class="chip chip--{{ entry.status|status_class }}">{{ DOCUMENT_STATUSES[entry.status] }}</span></td>
-                        <td>{{ entry.expiry_date|datefmt }}</td>
-                        <td>
-                            {% if entry.document and entry.document.file_url %}
-                            <a class="link" href="{{ entry.document.file_url }}" target="_blank" rel="noopener">Ver</a>
-                            {% else %}—{% endif %}
-                        </td>
-                        {% if can_manage %}
-                        <td>
-                            {% if entry.document %}
-                            <a class="btn btn--outline btn--sm" href="/documents/{{ entry.document.id }}/edit">Editar</a>
-                            {% else %}
-                            <a class="btn btn--outline btn--sm" href="/documents/new?operation_id={{ operation.id }}">Registrar</a>
-                            {% endif %}
-                        </td>
-                        {% endif %}
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p class="empty">No hay tipos de documento configurados para este tipo de operación.</p>
-        {% endif %}
-    </section>
 
-    <div class="grid-2">
-        <section class="section" id="embarque">
-            <div class="section__header">
-                <h2 class="section__title">Embarque</h2>
-                {% if operation.shipment and can_manage %}
-                <a class="btn btn--outline btn--sm" href="/shipments/{{ operation.shipment.id }}/edit">Editar</a>
-                {% endif %}
-            </div>
-            {% if operation.shipment %}
-            {% set shipment = operation.shipment %}
-            <dl class="detail">
-                <div class="detail__item"><dt class="detail__label">Transportista</dt><dd class="detail__value">{{ shipment.carrier.name if shipment.carrier else '—' }}</dd></div>
-                <div class="detail__item"><dt class="detail__label">Tracking</dt><dd class="detail__value">{{ shipment.tracking_number or '—' }}</dd></div>
-                <div class="detail__item"><dt class="detail__label">Ruta</dt><dd class="detail__value">{{ shipment.origin_port.name if shipment.origin_port else '—' }} → {{ shipment.destination_port.name if shipment.destination_port else '—' }}</dd></div>
-                <div class="detail__item"><dt class="detail__label">Salida / ETA</dt><dd class="detail__value">{{ shipment.departure_date|datefmt }} / {{ shipment.estimated_arrival|datefmt }}</dd></div>
-                <div class="detail__item"><dt class="detail__label">Estado</dt><dd class="detail__value"><span class="chip chip--{{ shipment.status|status_class }}">{{ SHIPMENT_STATUSES[shipment.status] }}</span></dd></div>
-            </dl>
-            {% if can_manage %}
-            <form method="post" action="/shipments/{{ shipment.id }}/delete" onsubmit="return confirm('¿Eliminar el embarque?');">
-                <button class="btn btn--danger btn--sm" type="submit">Eliminar embarque</button>
-            </form>
-            {% endif %}
-            {% else %}
-            <p class="empty">Sin embarque registrado.</p>
-            {% if can_manage %}
-            <details class="inline-details" open>
-                <summary>+ Registrar embarque</summary>
-                <form class="form form--compact" method="post" action="/shipments/new">
-                    <input type="hidden" name="operation_id" value="{{ operation.id }}">
-                    <div class="form__row">
-                        <div class="form__col">
-                            <label class="form__label">Transportista</label>
-                            <select class="form__input" name="carrier_id">
-                                <option value="">Sin definir</option>
-                                {% for carrier in carriers %}<option value="{{ carrier.id }}">{{ carrier.name }}</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="form__col">
-                            <label class="form__label">Tracking</label>
-                            <input class="form__input" name="tracking_number" type="text">
-                        </div>
-                    </div>
-                    <div class="form__row">
-                        <div class="form__col">
-                            <label class="form__label">Origen</label>
-                            <select class="form__input" name="origin_port_id">
-                                <option value="">Sin definir</option>
-                                {% for port in ports %}<option value="{{ port.id }}" {% if operation.origin_port_id == port.id %}selected{% endif %}>{{ port.name }} ({{ port.code }})</option>{% endfor %}
-                            </select>
-                        </div>
-                        <div class="form__col">
-                            <label class="form__label">Destino</label>
-                            <select class="form__input" name="destination_port_id">
-                                <option value="">Sin definir</option>
-                                {% for port in ports %}<option value="{{ port.id }}" {% if operation.destination_port_id == port.id %}selected{% endif %}>{{ port.name }} ({{ port.code }})</option>{% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form__row">
-                        <div class="form__col">
-                            <label class="form__label">Salida</label>
-                            <input class="form__input" name="departure_date" type="date">
-                        </div>
-                        <div class="form__col">
-                            <label class="form__label">ETA</label>
-                            <input class="form__input" name="estimated_arrival" type="date">
-                        </div>
-                    </div>
-                    <label class="form__label">Estado</label>
-                    <select class="form__input" name="status">
-                        {% for code, label in SHIPMENT_STATUSES.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
-                    </select>
-                    <div class="form__actions"><button class="btn btn--primary btn--sm" type="submit">Guardar embarque</button></div>
-                </form>
-            </details>
-            {% endif %}
-            {% endif %}
-        </section>
-
-        <section class="section" id="facturacion">
-            <div class="section__header">
-                <h2 class="section__title">Facturación</h2>
-                {% if is_admin %}<a class="btn btn--outline btn--sm" href="/invoices/new?operation_id={{ operation.id }}">+ Nueva factura</a>{% endif %}
-            </div>
-            {% if operation.invoices %}
-            <div class="table-wrapper">
-                <table class="table table--compact">
-                    <thead><tr><th>Factura</th><th>Total</th><th>Saldo</th><th>Estado</th><th></th></tr></thead>
-                    <tbody>
-                        {% for invoice in operation.invoices %}
-                        <tr>
-                            <td><a class="link" href="/invoices/{{ invoice.id }}">{{ invoice.number }}</a><span class="muted">Vence {{ invoice.due_date|datefmt }}</span></td>
-                            <td class="money">{{ invoice.currency.symbol if invoice.currency else symbol }} {{ invoice.total|money }}</td>
-                            <td class="money">{{ invoice.currency.symbol if invoice.currency else symbol }} {{ invoice.balance|money }}</td>
-                            <td><span class="chip chip--{{ invoice.status|status_class }}">{{ INVOICE_STATUSES[invoice.status] }}</span></td>
-                            <td><a class="btn btn--outline btn--sm" href="/invoices/{{ invoice.id }}">Abrir</a></td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <p class="empty">Sin facturas registradas.</p>
-            {% endif %}
-        </section>
-    </div>
-
-    <section class="section" id="alertas">
-        <div class="section__header">
-            <h2 class="section__title">Alertas de la operación</h2>
-            <a class="btn btn--outline btn--sm" href="/alerts">Ver todas</a>
-        </div>
-        {% if open_alerts %}
-        <div class="alert-feed">
-            {% for alert in open_alerts %}
-            <article class="alert-card alert-card--{{ alert.severity|lower }}">
-                <div class="alert-card__body">
-                    <div class="alert-card__top">
-                        <span class="chip chip--{{ alert.severity|status_class }}">{{ SEVERITIES[alert.severity] }}</span>
-                        <span class="muted">{{ ALERT_TYPES[alert.type] }}</span>
-                    </div>
-                    <h3 class="alert-card__title">{{ alert.title }}</h3>
-                    <p class="alert-card__text">{{ alert.message }}</p>
-                    {% if is_admin %}
-                    <form method="post" action="/alerts/{{ alert.id }}/resolve">
-                        <button class="btn btn--outline btn--sm" type="submit">Marcar resuelta</button>
-                    </form>
-                    {% endif %}
-                </div>
-            </article>
-            {% endfor %}
-        </div>
-        {% else %}
-        <p class="empty">No hay alertas abiertas para esta operación.</p>
-        {% endif %}
-    </section>
 </section>
 {% endblock %}

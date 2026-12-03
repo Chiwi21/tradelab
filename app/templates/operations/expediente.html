@@ -39,7 +39,7 @@
         <div class="section__header">
             <div>
                 <h2 class="section__title">Estado del expediente</h2>
-                <p class="section__subtitle">Documentación, logística, finanzas y riesgo en una sola vista.</p>
+                <p class="section__subtitle">Productos, presupuestos y escenarios de costo en una sola vista.</p>
             </div>
             <span class="chip chip--{{ 'success' if progress.percent == 100 else 'warning' }}">{{ progress.done }} / {{ progress.total }} hitos</span>
         </div>
@@ -83,26 +83,8 @@
                 <h2 class="section__title">Resumen operativo</h2>
             </div>
             <dl class="detail">
-                <div class="detail__item">
-                    <dt class="detail__label">Documentos</dt>
-                    <dd class="detail__value">{{ documents_summary.approved }} / {{ documents_summary.required }} obligatorios aprobados</dd>
-                </div>
-                <div class="detail__item">
-                    <dt class="detail__label">Embarque</dt>
-                    <dd class="detail__value">{{ shipment_summary.label }}</dd>
-                </div>
-                <div class="detail__item">
-                    <dt class="detail__label">Facturación</dt>
-                    <dd class="detail__value">{{ symbol }} {{ billing_summary.invoiced|money }} facturado · saldo {{ symbol }} {{ billing_summary.balance|money }}</dd>
-                </div>
-                <div class="detail__item">
-                    <dt class="detail__label">Pagos</dt>
-                    <dd class="detail__value">{{ symbol }} {{ billing_summary.paid|money }} pagado{% if billing_summary.overdue %} · {{ billing_summary.overdue }} factura(s) vencida(s){% endif %}</dd>
-                </div>
-                <div class="detail__item">
-                    <dt class="detail__label">Alertas</dt>
-                    <dd class="detail__value">{{ alerts_summary.open }} abiertas · {{ alerts_summary.critical }} críticas</dd>
-                </div>
+                <div class="detail__item"><dt class="detail__label">Presupuesto declarado</dt><dd class="detail__value">$ {{ costs_summary.budget|money }} (estimación del usuario)</dd></div>
+                <div class="detail__item"><dt class="detail__label">Escenario de costo</dt><dd class="detail__value">{% if costs_summary.selected_total is not none %}$ {{ costs_summary.selected_total|money }} — {{ costs_summary.selected_name }}{% else %}Pendiente de seleccionar{% endif %}</dd></div>
             </dl>
         </section>
     </div>
@@ -133,8 +115,8 @@
     </section>
 
     <p class="dossier-note">
-        Este expediente es un resumen del sistema. No sustituye documentos oficiales
-        ni autorizaciones de SENAE, ARCSA, AGROCALIDAD o SRI.
+        Este expediente resume una planificación estimada. No sustituye una
+        clasificación arancelaria oficial ni los permisos aplicables.
     </p>
 </section>
 {% endblock %}

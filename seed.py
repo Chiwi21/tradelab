@@ -1,7 +1,7 @@
 """Datos iniciales y demostración de TradeLab.
 
 Crea catálogos maestros, usuarios de prueba, operaciones con ítems, escenarios
-de costo, documentos, embarques, facturas y alertas. Es idempotente: los
+de costo para comprobar el flujo de planificación. Es idempotente: los
 catálogos se completan por código y las operaciones demo solo se crean si la
 tabla está vacía.
 
@@ -25,12 +25,6 @@ from app.constants import (
     COST_CATEGORY_OTHER,
     COST_CATEGORY_PRODUCT,
     COST_CATEGORY_TAX,
-    DEMO_DOCUMENT_URL,
-    DOC_APPROVED,
-    DOC_PENDING,
-    DOC_RECEIVED,
-    INVOICE_OVERDUE,
-    INVOICE_PAID,
     OPERATION_EXPORT,
     OPERATION_IMPORT,
     ROLE_ADMIN,
@@ -44,9 +38,7 @@ from app.constants import (
 from app.core.costing import CostCalculatorFactory, money
 from app.database import SessionLocal, init_database
 from app.models import (
-    Alert,
     AuditLog,
-    Carrier,
     Category,
     Company,
     CostConcept,
@@ -54,17 +46,13 @@ from app.models import (
     CostScenarioItem,
     Country,
     Currency,
-    Document,
-    DocumentType,
     Incoterm,
-    Invoice,
     Operation,
     OperationItem,
+    OperationTradeProfile,
     OperationStatusHistory,
-    Payment,
     Port,
     Product,
-    Shipment,
     User,
 )
 from app.security import hash_password
@@ -172,29 +160,6 @@ COST_CONCEPTS = [
     ("OTROS", "Otros gastos", CALC_FIXED, COST_CATEGORY_OTHER, "0"),
 ]
 
-DOCUMENT_TYPES = [
-    ("FACTURA_COM", "Factura comercial", "BOTH", True, False),
-    ("PACKING", "Packing list", "BOTH", True, False),
-    ("BL", "Bill of Lading / conocimiento de embarque", "BOTH", True, False),
-    ("CERT_ORIGEN", "Certificado de origen", "BOTH", True, True),
-    ("POLIZA", "Póliza de seguro de carga", "BOTH", True, True),
-    ("DAE", "Declaración Aduanera de Exportación", "EXPORT", True, False),
-    ("PERMISO_IMP", "Permiso de importación", "IMPORT", True, True),
-    ("FITO", "Certificado fitosanitario", "EXPORT", True, True),
-    ("CALIDAD", "Certificado de calidad", "BOTH", False, True),
-    ("GUIA_AEREA", "Guía aérea (AWB)", "BOTH", False, False),
-]
-
-CARRIERS = [
-    ("MAERSK", "Maersk", "OCEAN", "operaciones@maersk.example"),
-    ("MSC", "MSC", "OCEAN", "booking@msc.example"),
-    ("HAPAG", "Hapag-Lloyd", "OCEAN", "sales@hapag.example"),
-    ("EMIRATES", "Emirates SkyCargo", "AIR", "cargo@emirates.example"),
-    ("AVIANCA", "Avianca Cargo", "AIR", "cargo@avianca.example"),
-    ("DHL", "DHL Express", "COURIER", "soporte@dhl.example"),
-    ("FEDEX", "FedEx", "COURIER", "soporte@fedex.example"),
-    ("TRANSAND", "TransAndino", "LAND", "logistica@transandino.example"),
-]
 
 COMPANIES = [
     ("Importadora Andina S.A.", "1792345678001", "compras@andina.example", "022345678", "Av. Amazonas y Naciones Unidas, Quito", "ECU"),
@@ -313,31 +278,6 @@ def seed_catalogs(db) -> dict:
         )
         concepts[code] = concept
 
-    document_types = {}
-    for code, name, applies_to, required, requires_expiry in DOCUMENT_TYPES:
-        doc_type, _ = get_or_create(
-            db,
-            DocumentType,
-            {
-                "name": name,
-                "applies_to": applies_to,
-                "is_required": required,
-                "requires_expiry": requires_expiry,
-            },
-            code=code,
-        )
-        document_types[code] = doc_type
-
-    carriers = {}
-    for code, name, carrier_type, contact in CARRIERS:
-        carrier, _ = get_or_create(
-            db,
-            Carrier,
-            {"name": name, "carrier_type": carrier_type, "contact": contact, "is_active": True},
-            code=code,
-        )
-        carriers[code] = carrier
-
     companies = {}
     for name, tax_id, email, phone, address, iso in COMPANIES:
         company, _ = get_or_create(
@@ -364,8 +304,6 @@ def seed_catalogs(db) -> dict:
         "products": products,
         "incoterms": incoterms,
         "concepts": concepts,
-        "document_types": document_types,
-        "carriers": carriers,
         "companies": companies,
     }
 
@@ -508,71 +446,6 @@ def add_scenario(db, operation: Operation, data: dict, name: str, lines: list[tu
     return scenario
 
 
-def add_document(
-    db,
-    operation: Operation,
-    data: dict,
-    code: str,
-    status: str,
-    *,
-    issue_days_ago: int | None = None,
-    expiry_days: int | None = None,
-    uploaded_by: int | None = None,
-) -> Document:
-    doc_type = data["document_types"][code]
-    document = Document(
-        operation_id=operation.id,
-        document_type_id=doc_type.id,
-        name=f"{doc_type.name} · {operation.code}",
-        status=status,
-        file_url=DEMO_DOCUMENT_URL,
-        issue_date=date.today() - timedelta(days=issue_days_ago) if issue_days_ago is not None else None,
-        expiry_date=date.today() + timedelta(days=expiry_days) if expiry_days is not None else None,
-        notes="Documento de demostración",
-        uploaded_by_id=uploaded_by,
-    )
-    db.add(document)
-    db.flush()
-    return document
-
-
-def add_invoice(db, operation: Operation, data: dict, *, issue_days_ago: int, due_days: int, paid_ratio: str, status: str) -> Invoice:
-    subtotal = operation.product_subtotal
-    tax = money(subtotal * Decimal("0.15"))
-    total = money(subtotal + tax)
-    invoice = Invoice(
-        operation_id=operation.id,
-        currency_id=operation.currency_id,
-        number=f"INV-{operation.operation_date.year}-{operation.id:04d}",
-        issue_date=date.today() - timedelta(days=issue_days_ago),
-        due_date=date.today() + timedelta(days=due_days),
-        subtotal=subtotal,
-        tax_amount=tax,
-        total=total,
-        status=status,
-        notes="Factura de demostración",
-    )
-    db.add(invoice)
-    db.flush()
-    paid = money(total * Decimal(paid_ratio))
-    if paid > 0:
-        db.add(
-            Payment(
-                invoice_id=invoice.id,
-                amount=paid,
-                payment_date=date.today() - timedelta(days=max(issue_days_ago - 5, 0)),
-                method="TRANSFER",
-                reference=f"TRX-{invoice.id:05d}",
-                notes="Pago parcial demo" if paid < total else "Pago total demo",
-            )
-        )
-    db.flush()
-    if paid >= total:
-        invoice.status = INVOICE_PAID
-    elif invoice.due_date and invoice.due_date < date.today() and invoice.balance > 0:
-        invoice.status = INVOICE_OVERDUE
-    db.flush()
-    return invoice
 
 
 def seed_demo_operations(db, data: dict, users: dict) -> None:
@@ -630,25 +503,6 @@ def seed_demo_operations(db, data: dict, users: dict) -> None:
             ("AGENTE_ADUANA", CALC_FIXED, 180, 1, 0),
         ],
     )
-    add_document(db, op1, data, "FACTURA_COM", DOC_APPROVED, issue_days_ago=22, uploaded_by=users["carlos.import"].id)
-    add_document(db, op1, data, "PACKING", DOC_APPROVED, issue_days_ago=22, uploaded_by=users["carlos.import"].id)
-    add_document(db, op1, data, "BL", DOC_RECEIVED, issue_days_ago=10, uploaded_by=users["carlos.import"].id)
-    add_document(db, op1, data, "POLIZA", DOC_APPROVED, issue_days_ago=18, expiry_days=12, uploaded_by=users["carlos.import"].id)
-    add_document(db, op1, data, "CERT_ORIGEN", DOC_PENDING, issue_days_ago=5, expiry_days=60, uploaded_by=users["carlos.import"].id)
-    db.add(
-        Shipment(
-            operation_id=op1.id,
-            carrier_id=data["carriers"]["MAERSK"].id,
-            tracking_number="MAEU-784512369",
-            origin_port_id=op1.origin_port_id,
-            destination_port_id=op1.destination_port_id,
-            departure_date=today - timedelta(days=8),
-            estimated_arrival=today + timedelta(days=9),
-            status="IN_TRANSIT",
-            notes="Contenedor 40 HC",
-        )
-    )
-    add_invoice(db, op1, data, issue_days_ago=30, due_days=-6, paid_ratio="0.35", status=INVOICE_OVERDUE)
 
     op2 = add_operation(
         db,
@@ -676,26 +530,6 @@ def seed_demo_operations(db, data: dict, users: dict) -> None:
         ],
         selected=True,
     )
-    add_document(db, op2, data, "FACTURA_COM", DOC_APPROVED, issue_days_ago=15, uploaded_by=users["agro.export"].id)
-    add_document(db, op2, data, "PACKING", DOC_APPROVED, issue_days_ago=15, uploaded_by=users["agro.export"].id)
-    add_document(db, op2, data, "BL", DOC_APPROVED, issue_days_ago=12, uploaded_by=users["agro.export"].id)
-    add_document(db, op2, data, "DAE", DOC_APPROVED, issue_days_ago=14, uploaded_by=users["agro.export"].id)
-    add_document(db, op2, data, "FITO", DOC_APPROVED, issue_days_ago=14, expiry_days=20, uploaded_by=users["agro.export"].id)
-    add_document(db, op2, data, "CERT_ORIGEN", DOC_RECEIVED, issue_days_ago=13, expiry_days=90, uploaded_by=users["agro.export"].id)
-    db.add(
-        Shipment(
-            operation_id=op2.id,
-            carrier_id=data["carriers"]["MSC"].id,
-            tracking_number="MSCU-99231457",
-            origin_port_id=op2.origin_port_id,
-            destination_port_id=op2.destination_port_id,
-            departure_date=today - timedelta(days=12),
-            estimated_arrival=today - timedelta(days=2),
-            status="IN_TRANSIT",
-            notes="Llegada estimada incumplida: revisar con la naviera.",
-        )
-    )
-    add_invoice(db, op2, data, issue_days_ago=15, due_days=15, paid_ratio="0.5", status="PARTIAL")
 
     op3 = add_operation(
         db,
@@ -722,9 +556,6 @@ def seed_demo_operations(db, data: dict, users: dict) -> None:
         ],
         selected=True,
     )
-    add_document(db, op3, data, "FACTURA_COM", DOC_RECEIVED, issue_days_ago=17, uploaded_by=users["alfredo1"].id)
-    add_document(db, op3, data, "PERMISO_IMP", DOC_PENDING, issue_days_ago=10, expiry_days=-3, uploaded_by=users["alfredo1"].id)
-    add_invoice(db, op3, data, issue_days_ago=25, due_days=-12, paid_ratio="0", status=INVOICE_OVERDUE)
     op3.updated_at = datetime.now() - timedelta(days=14)
 
     op4 = add_operation(
@@ -752,23 +583,6 @@ def seed_demo_operations(db, data: dict, users: dict) -> None:
         ],
         selected=True,
     )
-    for code in ("FACTURA_COM", "PACKING", "BL", "DAE", "CERT_ORIGEN"):
-        add_document(db, op4, data, code, DOC_APPROVED, issue_days_ago=58, expiry_days=120, uploaded_by=users["maria.export"].id)
-    db.add(
-        Shipment(
-            operation_id=op4.id,
-            carrier_id=data["carriers"]["HAPAG"].id,
-            tracking_number="HLCU-3388771",
-            origin_port_id=op4.origin_port_id,
-            destination_port_id=op4.destination_port_id,
-            departure_date=today - timedelta(days=52),
-            estimated_arrival=today - timedelta(days=24),
-            actual_arrival=today - timedelta(days=23),
-            status="DELIVERED",
-        )
-    )
-    add_invoice(db, op4, data, issue_days_ago=58, due_days=30, paid_ratio="1", status=INVOICE_PAID)
-
     op5 = add_operation(
         db,
         data=data,
@@ -805,10 +619,18 @@ def seed_demo_operations(db, data: dict, users: dict) -> None:
         ],
         selected=True,
     )
-    add_document(db, op5, data, "FACTURA_COM", DOC_APPROVED, issue_days_ago=8, uploaded_by=users["pepito"].id)
-    add_document(db, op5, data, "PACKING", DOC_RECEIVED, issue_days_ago=8, uploaded_by=users["pepito"].id)
-    add_invoice(db, op5, data, issue_days_ago=8, due_days=22, paid_ratio="0", status="ISSUED")
 
+    # Perfiles y presupuestos únicamente para el entorno demo local.
+    for operation in (op1, op2, op3, op4, op5):
+        if operation.type != OPERATION_IMPORT:
+            continue
+        if not db.query(OperationTradeProfile).filter_by(operation_id=operation.id).first():
+            db.add(OperationTradeProfile(
+                operation_id=operation.id,
+                category="general", product_name="Proyecto de prueba",
+                quantity=1, unit_price=operation.product_subtotal,
+                budget=operation.product_subtotal * Decimal("1.35"),
+            ))
     db.commit()
     db.add(
         AuditLog(
@@ -816,33 +638,13 @@ def seed_demo_operations(db, data: dict, users: dict) -> None:
             action="SEED",
             entity="demo_data",
             entity_id=None,
-            detail="Operaciones, escenarios, documentos, embarques y facturas de demostración.",
+            detail="Operaciones y escenarios de costo ficticios de demostración.",
         )
     )
     db.commit()
     print("Operaciones demo creadas: 5")
 
 
-def generate_alerts(db) -> None:
-    from app.repositories import (
-        SqlAlchemyAlertRepository,
-        SqlAlchemyBillingRepository,
-        SqlAlchemyDocumentRepository,
-        SqlAlchemyLogisticsRepository,
-        SqlAlchemyOperationRepository,
-    )
-    from app.repositories.protocols import InvoiceFilters
-    from app.services.alert_service import AlertService
-
-    service = AlertService(
-        repository=SqlAlchemyAlertRepository(db),
-        operations=SqlAlchemyOperationRepository(db),
-        documents=SqlAlchemyDocumentRepository(db),
-        billing=SqlAlchemyBillingRepository(db),
-        logistics=SqlAlchemyLogisticsRepository(db),
-    )
-    generated = service.generate_all()
-    print(f"Alertas evaluadas: {generated}")
 
 
 def main() -> None:
@@ -853,7 +655,6 @@ def main() -> None:
         data = seed_catalogs(db)
         users = seed_users(db, data)
         seed_demo_operations(db, data, users)
-        generate_alerts(db)
         print("Seed de International Trade completado.")
         print(f"Catálogos: {len(data['products'])} productos, {len(data['ports'])} puertos, {len(data['concepts'])} conceptos de costo.")
     finally:

@@ -18,7 +18,7 @@ def ensure_operation_access(operation, user) -> None:
 def get_accessible_operation(reader, operation_id: int, user):
     """Carga una operación y verifica que el usuario pueda gestionarla.
 
-    Se usa en documentos y embarques: ambos son registros hijos de una
+    Se utiliza para proteger los registros asociados a una
     operación, así que el permiso se hereda de la operación, no del registro.
     """
     operation = reader.get(operation_id)

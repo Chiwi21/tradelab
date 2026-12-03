@@ -11,7 +11,6 @@ from app.constants import OPERATION_STATUS_FLOW, ROLE_ADMIN
 from app.access import ensure_operation_access
 from app.dependencies import (
     get_cost_service,
-    get_document_service,
     get_operation_service,
 )
 from app.flash import flash
@@ -20,7 +19,7 @@ from app.database import get_db
 from app.routers.params import optional_int
 from app.routers.planning import parse_profile, save_profile, detail_context
 from app.core.regulatory import CATEGORY_LABELS
-from app.models import User
+from app.models import OperationTradeProfile, User
 from app.repositories.protocols import OperationFilters
 from app.schemas import (
     OperationCreate,
@@ -31,9 +30,7 @@ from app.schemas import (
     StatusChange,
 )
 from app.security import require_admin, require_login
-from app.services.alert_hooks import refresh_operation_alerts
 from app.services.cost_service import CostService
-from app.services.document_service import DocumentService
 from app.services.errors import NotFoundError, ValidationError
 from app.services.operation_dossier import build_dossier
 from app.services.operation_service import OperationService
@@ -274,7 +271,6 @@ async def create_operation(
     except Exception:
         db.rollback()
         raise
-    refresh_operation_alerts(db, operation.id)
     flash(request, f"Operación {operation.code} creada. Consulta el diagnóstico regulatorio preliminar.", "success")
     return RedirectResponse(f"/operations/{operation.id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -286,12 +282,10 @@ def operation_detail(
     user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
     cost_service: CostService = Depends(get_cost_service),
-    document_service: DocumentService = Depends(get_document_service),
     db: Session = Depends(get_db),
 ):
     operation = _get_for_user(service, operation_id, user)
     context = service.form_context()
-    checklist = document_service.checklist(operation.id)
     comparison = cost_service.compare(operation.id)
     return templates.TemplateResponse(
         request,
@@ -301,11 +295,8 @@ def operation_detail(
             "operation": operation,
             "is_admin": user.role == ROLE_ADMIN,
             "can_manage": user.role == ROLE_ADMIN or operation.user_id == user.id,
-            "checklist": checklist,
             "comparison": comparison,
             "savings": cost_service.savings(operation.id),
-            "approved_documents": sum(1 for entry in checklist if entry.is_complete),
-            "open_alerts": [alert for alert in operation.alerts if alert.status == "OPEN"],
             "status_options": OPERATION_STATUS_FLOW.get(operation.status, ()),
             **context,
             **detail_context(db, operation_id),
@@ -319,11 +310,11 @@ def operation_dossier(
     operation_id: int,
     user: User = Depends(require_login),
     service: OperationService = Depends(get_operation_service),
-    document_service: DocumentService = Depends(get_document_service),
+    db: Session = Depends(get_db),
 ):
     """Vista de solo lectura que conecta todos los módulos de la operación."""
     operation = _get_for_user(service, operation_id, user)
-    checklist = document_service.checklist(operation.id)
+    profile = db.query(OperationTradeProfile).filter_by(operation_id=operation.id).first()
     return templates.TemplateResponse(
         request,
         "operations/expediente.html",
@@ -331,7 +322,7 @@ def operation_dossier(
             "user": user,
             "operation": operation,
             "is_admin": user.role == ROLE_ADMIN,
-            **build_dossier(operation, checklist),
+            **build_dossier(operation, profile=profile),
         },
     )
 
@@ -397,7 +388,6 @@ async def update_operation(
         save_profile(db, operation_id, profile_data)
     except ValidationError as exc:
         return _render_form(request, user, service, values, exc.errors, operation)
-    refresh_operation_alerts(db, operation_id)
     flash(request, f"Operación {updated.code} actualizada correctamente.", "success")
     return RedirectResponse(f"/operations/{operation_id}", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -439,7 +429,6 @@ async def add_item(
             description=description or None,
         )
         service.add_item(operation_id, item, user.id)
-        refresh_operation_alerts(db, operation_id)
         flash(request, "Producto agregado a la operación.", "success")
     except (ValidationError, ValueError) as exc:
         message = exc.errors[0] if isinstance(exc, ValidationError) else str(exc)
@@ -459,7 +448,6 @@ def remove_item(
     _get_for_user(service, operation_id, user)
     try:
         service.remove_item(operation_id, item_id, user.id)
-        refresh_operation_alerts(db, operation_id)
         flash(request, "Ítem eliminado.", "success")
     except (ValidationError, ValueError) as exc:
         message = exc.errors[0] if isinstance(exc, ValidationError) else str(exc)
@@ -480,7 +468,6 @@ def change_status(
     _get_for_user(service, operation_id, user)
     try:
         service.change_status(operation_id, new_status, user.id, note or None)
-        refresh_operation_alerts(db, operation_id)
         flash(request, "Estado de la operación actualizado.", "success")
     except (ValidationError, NotFoundError) as exc:
         message = exc.errors[0] if isinstance(exc, ValidationError) else str(exc)

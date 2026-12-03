@@ -24,7 +24,6 @@ from app.models import CostScenario, FreightComparison, Operation, User
 from app.services.freight_conversion import build_cost_lines
 from seed import (
     create_admin,
-    generate_alerts,
     seed_catalogs,
     seed_demo_operations,
     seed_users,
@@ -120,7 +119,6 @@ class PrefillAndConversionIntegrationTests(unittest.TestCase):
             catalog_data = seed_catalogs(db)
             demo_users = seed_users(db, catalog_data)
             seed_demo_operations(db, catalog_data, demo_users)
-            generate_alerts(db)
         finally:
             db.close()
 

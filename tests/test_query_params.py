@@ -24,7 +24,6 @@ from app.database import Base, engine as app_engine, get_db
 from app.main import app
 from seed import (
     create_admin,
-    generate_alerts,
     seed_catalogs,
     seed_demo_operations,
     seed_users,
@@ -55,7 +54,6 @@ class QueryParamRegressionTests(unittest.TestCase):
             catalog_data = seed_catalogs(db)
             demo_users = seed_users(db, catalog_data)
             seed_demo_operations(db, catalog_data, demo_users)
-            generate_alerts(db)
         finally:
             db.close()
 
@@ -96,21 +94,9 @@ class QueryParamRegressionTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, response.text[:400])
                 self.assertNotIn("int_parsing", response.text)
 
-    def test_other_empty_operation_id_filters(self):
-        urls = (
-            "/documents?operation_id=",
-            "/invoices?operation_id=",
-            "/documents/new?operation_id=",
-            "/invoices/new?operation_id=",
-            "/shipments/new?operation_id=",
-            "/api/documents?operation_id=",
-            "/api/invoices?operation_id=",
-        )
-        for url in urls:
-            with self.subTest(url=url):
-                response = self.client.get(url)
-                self.assertEqual(response.status_code, 200, response.text[:400])
-                self.assertNotIn("int_parsing", response.text)
+    def test_removed_document_routes_do_not_exist(self):
+        for url in ("/documents", "/documents/new", "/api/documents", "/catalogs/document-types"):
+            self.assertEqual(self.client.get(url).status_code, 404, url)
 
     def test_login_tolerates_empty_registered(self):
         anonymous = TestClient(app, follow_redirects=False, raise_server_exceptions=False)

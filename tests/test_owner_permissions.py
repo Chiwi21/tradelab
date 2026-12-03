@@ -21,10 +21,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base, get_db
 from app.main import app
-from app.models import DocumentType, Operation, Product, User
+from app.models import Operation, Product, User
 from seed import (
     create_admin,
-    generate_alerts,
     seed_catalogs,
     seed_demo_operations,
     seed_users,
@@ -55,7 +54,6 @@ class OwnerPermissionTests(unittest.TestCase):
             catalog_data = seed_catalogs(db)
             demo_users = seed_users(db, catalog_data)
             seed_demo_operations(db, catalog_data, demo_users)
-            generate_alerts(db)
         finally:
             db.close()
 
@@ -160,31 +158,15 @@ class OwnerPermissionTests(unittest.TestCase):
         finally:
             db.close()
 
-    def test_owner_can_create_document_for_own_operation(self):
-        self._login("carlos.import")
-        operation_id = self._operation_id("carlos.import")
-        document_type = self._first(DocumentType)
-        response = self.client.post(
-            "/documents/new",
-            data={
-                "operation_id": operation_id,
-                "document_type_id": document_type.id,
-                "name": "Documento del dueño",
-                "status": "PENDING",
-                "issue_date": date.today().isoformat(),
-                "expiry_date": (date.today() + timedelta(days=90)).isoformat(),
-            },
-        )
-        self.assertEqual(response.status_code, 303, response.text)
 
-    def test_owner_can_create_shipment_for_own_operation(self):
+    def test_shipment_module_removed_for_owners(self):
         self._login("alfredo1")
         operation_id = self._operation_id("alfredo1")
         response = self.client.post(
             "/shipments/new",
             data={"operation_id": operation_id, "status": "PENDING"},
         )
-        self.assertEqual(response.status_code, 303, response.text)
+        self.assertEqual(response.status_code, 404, response.text)
 
     def test_non_owner_cannot_add_item(self):
         self._login("maria.export")
@@ -196,34 +178,20 @@ class OwnerPermissionTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 403, response.text)
 
-    def test_non_owner_cannot_create_document(self):
-        self._login("maria.export")
-        operation_id = self._operation_id("carlos.import")
-        document_type = self._first(DocumentType)
-        response = self.client.post(
-            "/documents/new",
-            data={
-                "operation_id": operation_id,
-                "document_type_id": document_type.id,
-                "name": "Intento ajeno",
-                "status": "PENDING",
-            },
-        )
-        self.assertEqual(response.status_code, 403, response.text)
 
-    def test_non_owner_cannot_create_shipment(self):
+    def test_shipment_module_removed_for_non_owners(self):
         self._login("maria.export")
         operation_id = self._operation_id("carlos.import")
         response = self.client.post(
             "/shipments/new",
             data={"operation_id": operation_id, "status": "PENDING"},
         )
-        self.assertEqual(response.status_code, 403, response.text)
+        self.assertEqual(response.status_code, 404, response.text)
 
-    def test_owner_cannot_access_billing(self):
+    def test_invoice_module_no_longer_exposed(self):
         self._login("carlos.import")
-        self.assertEqual(self.client.get("/invoices").status_code, 403)
-        self.assertEqual(self.client.get("/invoices/new").status_code, 403)
+        self.assertEqual(self.client.get("/invoices").status_code, 404)
+        self.assertEqual(self.client.get("/invoices/new").status_code, 404)
 
 
 if __name__ == "__main__":

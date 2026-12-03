@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -26,7 +27,6 @@ from app.services.operation_dossier import (
 )
 from seed import (
     create_admin,
-    generate_alerts,
     seed_catalogs,
     seed_demo_operations,
     seed_users,
@@ -57,7 +57,6 @@ class ExpedienteIntegrationTests(unittest.TestCase):
             catalog_data = seed_catalogs(db)
             demo_users = seed_users(db, catalog_data)
             seed_demo_operations(db, catalog_data, demo_users)
-            generate_alerts(db)
         finally:
             db.close()
 
@@ -158,33 +157,13 @@ class NextActionRuleTests(unittest.TestCase):
         values.update(overrides)
         return SimpleNamespace(**values)
 
-    def _checklist_entry(self, *, required=True, complete=False, document=None, name="Factura comercial"):
-        return SimpleNamespace(
-            document_type=SimpleNamespace(name=name, is_required=required),
-            is_complete=complete,
-            document=document,
-        )
-
     def test_empty_operation_asks_for_products(self):
         operation = self._operation(items=[])
         summary = build_summary(operation, [])
         action = build_next_action(operation, [], summary)
         self.assertIn("Agregar productos", action["title"])
 
-    def test_missing_document_asks_to_register_it(self):
-        operation = self._operation()
-        checklist = [self._checklist_entry()]
-        summary = build_summary(operation, checklist)
-        action = build_next_action(operation, checklist, summary)
-        self.assertIn("Registrar Factura comercial", action["title"])
-        self.assertIn(f"/documents/new?operation_id={operation.id}", action["url"])
 
-    def test_complete_documents_ask_for_shipment(self):
-        operation = self._operation()
-        checklist = [self._checklist_entry(complete=True, document=object())]
-        summary = build_summary(operation, checklist)
-        action = build_next_action(operation, checklist, summary)
-        self.assertIn("Registrar embarque", action["title"])
 
     def test_closed_operation_has_no_pending_action(self):
         operation = self._operation(status="DONE")

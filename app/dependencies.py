@@ -11,37 +11,25 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.repositories import (
-    SqlAlchemyAlertRepository,
     SqlAlchemyAuditRepository,
-    SqlAlchemyBillingRepository,
     SqlAlchemyCatalogRepository,
     SqlAlchemyCostRepository,
     SqlAlchemyDashboardRepository,
-    SqlAlchemyDocumentRepository,
-    SqlAlchemyLogisticsRepository,
     SqlAlchemyOperationRepository,
 )
 from app.repositories.protocols import (
-    AlertRepository,
     AuditRepository,
-    BillingRepository,
     CatalogRepository,
     CostRepository,
     DashboardRepository,
-    DocumentRepository,
-    LogisticsRepository,
     OperationReader,
     OperationWriter,
 )
 from app.services import (
-    AlertService,
     AuditService,
-    BillingService,
     CatalogService,
     CostService,
     DashboardService,
-    DocumentService,
-    LogisticsService,
     OperationService,
 )
 
@@ -111,68 +99,6 @@ def get_cost_service(
     repository: CostRepository = Depends(get_cost_repository),
 ) -> CostService:
     return CostService(repository)
-
-
-# ---------------------------------------------------------------------------
-# Documentos
-# ---------------------------------------------------------------------------
-def get_document_repository(db: Session = Depends(get_db)) -> DocumentRepository:
-    return SqlAlchemyDocumentRepository(db)
-
-
-def get_document_service(
-    repository: DocumentRepository = Depends(get_document_repository),
-    operations: OperationReader = Depends(get_operation_reader),
-    audit: AuditService = Depends(get_audit_service),
-) -> DocumentService:
-    return DocumentService(repository, operations, audit)
-
-
-# ---------------------------------------------------------------------------
-# Facturación
-# ---------------------------------------------------------------------------
-def get_billing_repository(db: Session = Depends(get_db)) -> BillingRepository:
-    return SqlAlchemyBillingRepository(db)
-
-
-def get_billing_service(
-    repository: BillingRepository = Depends(get_billing_repository),
-    operations: OperationReader = Depends(get_operation_reader),
-    audit: AuditService = Depends(get_audit_service),
-) -> BillingService:
-    return BillingService(repository, operations, audit)
-
-
-# ---------------------------------------------------------------------------
-# Logística
-# ---------------------------------------------------------------------------
-def get_logistics_repository(db: Session = Depends(get_db)) -> LogisticsRepository:
-    return SqlAlchemyLogisticsRepository(db)
-
-
-def get_logistics_service(
-    repository: LogisticsRepository = Depends(get_logistics_repository),
-    operations: OperationReader = Depends(get_operation_reader),
-    audit: AuditService = Depends(get_audit_service),
-) -> LogisticsService:
-    return LogisticsService(repository, operations, audit)
-
-
-# ---------------------------------------------------------------------------
-# Alertas
-# ---------------------------------------------------------------------------
-def get_alert_repository(db: Session = Depends(get_db)) -> AlertRepository:
-    return SqlAlchemyAlertRepository(db)
-
-
-def get_alert_service(
-    repository: AlertRepository = Depends(get_alert_repository),
-    operations: OperationReader = Depends(get_operation_reader),
-    documents: DocumentRepository = Depends(get_document_repository),
-    billing: BillingRepository = Depends(get_billing_repository),
-    logistics: LogisticsRepository = Depends(get_logistics_repository),
-) -> AlertService:
-    return AlertService(repository, operations, documents, billing, logistics)
 
 
 # ---------------------------------------------------------------------------

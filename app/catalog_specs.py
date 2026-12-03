@@ -1,6 +1,6 @@
 """Especificaciones declarativas de los catálogos administrables.
 
-Una sola plantilla y un solo servicio genérico atienden diez catálogos. Cada
+Una sola plantilla y un solo servicio genérico atienden ocho catálogos. Cada
 catálogo declara sus campos y columnas; agregar uno nuevo no obliga a duplicar
 rutas ni formularios.
 """
@@ -12,19 +12,15 @@ from typing import Any
 
 from app.constants import (
     CALCULATION_TYPES,
-    CARRIER_TYPES,
     COST_CATEGORIES,
-    DOCUMENT_APPLIES_TO,
     PORT_TYPES,
 )
 from app.models import (
-    Carrier,
     Category,
     Company,
     CostConcept,
     Country,
     Currency,
-    DocumentType,
     Incoterm,
     Port,
     Product,
@@ -113,7 +109,7 @@ CURRENCIES = CatalogSpec(
     key="currencies",
     title="Monedas",
     singular="moneda",
-    description="Monedas usadas en operaciones y facturación.",
+    description="Monedas usadas en operaciones y escenarios de costo.",
     model=Currency,
     fields=(
         FieldSpec("code", "Código", required=True, help_text="ISO 4217: USD, EUR, CNY."),
@@ -190,41 +186,6 @@ COST_CONCEPTS = CatalogSpec(
     search_fields=("code", "name"),
 )
 
-DOCUMENT_TYPES = CatalogSpec(
-    key="document-types",
-    title="Tipos de documento",
-    singular="tipo de documento",
-    description="Documentos exigidos para importar o exportar y su vigencia.",
-    model=DocumentType,
-    fields=(
-        FieldSpec("code", "Código", required=True),
-        FieldSpec("name", "Nombre", required=True),
-        FieldSpec("applies_to", "Aplica a", kind="select", required=True, choices=_choices(DOCUMENT_APPLIES_TO)),
-        FieldSpec("is_required", "Obligatorio", kind="checkbox"),
-        FieldSpec("requires_expiry", "Controla vencimiento", kind="checkbox"),
-        FieldSpec("description", "Descripción", kind="textarea"),
-    ),
-    columns=(("code", "Código"), ("name", "Documento"), ("applies_to", "Aplica a"), ("is_required", "Obligatorio"), ("requires_expiry", "Vence")),
-    search_fields=("code", "name"),
-)
-
-CARRIERS = CatalogSpec(
-    key="carriers",
-    title="Transportistas",
-    singular="transportista",
-    description="Navieras, aerolíneas, transporte terrestre y couriers.",
-    model=Carrier,
-    fields=(
-        FieldSpec("name", "Nombre", required=True),
-        FieldSpec("code", "Código", required=True),
-        FieldSpec("carrier_type", "Tipo", kind="select", required=True, choices=_choices(CARRIER_TYPES)),
-        FieldSpec("contact", "Contacto"),
-        FieldSpec("is_active", "Activo", kind="checkbox"),
-    ),
-    columns=(("name", "Transportista"), ("code", "Código"), ("carrier_type", "Tipo"), ("contact", "Contacto"), ("is_active", "Activo")),
-    search_fields=("name", "code"),
-)
-
 CATALOG_SPECS: dict[str, CatalogSpec] = {
     spec.key: spec
     for spec in (
@@ -236,8 +197,6 @@ CATALOG_SPECS: dict[str, CatalogSpec] = {
         PRODUCTS,
         INCOTERMS,
         COST_CONCEPTS,
-        DOCUMENT_TYPES,
-        CARRIERS,
     )
 }
 

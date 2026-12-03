@@ -40,10 +40,12 @@
     <div class="it-sidebar-content">
       <p class="it-nav-label">GENERAL</p>
       {{ nav('/dashboard', 'grid', 'Inicio') }}
-      {{ nav('/operations', 'box', 'Mis operaciones') }}
+      {{ nav('/operations', 'box', 'Operaciones' if user.role == 'ADMIN' else 'Mis operaciones') }}
+      {% if user.role != 'ADMIN' %}
       <p class="it-nav-label">HERRAMIENTAS</p>
       {{ nav('/herramientas/calculadora', 'calculator', 'Calculadora de importación') }}
       <a class="it-nav-link" href="/operations" title="Selecciona una operación y abre su comparador">{{ icon('chart') }}<span>Comparar escenarios <small>Dentro de mis operaciones</small></span></a>
+      {% endif %}
       <p class="it-nav-label">INFORMACIÓN</p>
       {{ nav('/informacion', 'book', 'Guías y entidades') }}
       {{ nav('/ayuda', 'help', 'Centro de ayuda') }}
@@ -51,15 +53,12 @@
       <p class="it-nav-label">ADMINISTRACIÓN</p>
       {{ nav('/admin/users', 'users', 'Usuarios y roles') }}
       {{ nav('/catalogs', 'file', 'Catálogos') }}
-      {{ nav('/documents', 'file', 'Documentos') }}
-      {{ nav('/shipments', 'ship', 'Embarques') }}
-      {{ nav('/invoices', 'file', 'Facturación') }}
-      {{ nav('/alerts', 'bell', 'Alertas') }}
+      {{ nav('/admin/costos', 'chart', 'Costos y presupuestos') }}
+      {{ nav('/admin/actividad', 'list', 'Actividad de usuarios') }}
       {{ nav('/admin/soporte', 'help', 'Solicitudes de ayuda') }}
-      {{ nav('/admin/audit', 'file', 'Auditoría') }}
       {% endif %}
     </div>
-    <div class="it-sidebar-bottom"><span class="it-connection-dot"></span> Sesión activa <span class="it-badge-preview">Versión local</span></div>
+    <div class="it-sidebar-bottom"><span class="it-connection-dot"></span> Sesión activa <span class="it-badge-preview">Portal activo</span></div>
   </aside>
   <div class="it-screen">
     <header class="it-topbar">
@@ -84,7 +83,7 @@
   {% block content %}{% endblock %}
 </main>
 {% if user %}
-  <footer class="it-footer">International Trade · Plataforma local de evaluación · Los cálculos son orientativos</footer>
+  <footer class="it-footer">International Trade · Plataforma de gestión · Los cálculos son orientativos</footer>
   </div>
 </div>
 <div class="it-sidebar-scrim" data-sidebar-scrim></div>

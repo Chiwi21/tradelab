@@ -25,6 +25,4 @@ class DashboardService:
             "type_rows": type_rows,
             "recent_operations": self.repository.recent_operations(user_id=user_id),
             "top_products": self.repository.top_products(user_id=user_id),
-            "upcoming_shipments": self.repository.upcoming_shipments(user_id=user_id),
-            "alerts": self.repository.open_alerts(user_id=user_id),
         }
