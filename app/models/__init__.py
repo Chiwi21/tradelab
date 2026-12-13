@@ -28,7 +28,12 @@ from app.models.operation import Operation, OperationItem, OperationStatusHistor
 from app.models.user import User
 from app.models.portal import SupportMessage, SupportTicket, UserEmail
 from app.models.planning import BudgetApproval, OperationTradeProfile, FreightComparison
-from app.models.procurement import PurchaseOrder, PurchaseOrderItem
+from app.models.procurement import (
+    GoodsReceipt,
+    GoodsReceiptItem,
+    PurchaseOrder,
+    PurchaseOrderItem,
+)
 
 __all__ = [
     "AuditLog",
@@ -54,4 +59,6 @@ __all__ = [
     "FreightComparison",
     "PurchaseOrder",
     "PurchaseOrderItem",
+    "GoodsReceipt",
+    "GoodsReceiptItem",
 ]

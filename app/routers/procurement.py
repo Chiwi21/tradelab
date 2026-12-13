@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -116,6 +117,42 @@ def send_purchase_order(
         flash(request, _message(exc), "error")
     else:
         flash(request, "Orden enviada.", "success")
+    return RedirectResponse(
+        f"/purchase-orders/{order_id}", status_code=status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.post("/purchase-orders/{order_id}/receive")
+async def receive_purchase_order(
+    request: Request,
+    order_id: int,
+    user: User = Depends(require_login),
+    service: ProcurementService = Depends(get_procurement_service),
+    db: Session = Depends(get_db),
+):
+    _order(db, order_id, user)
+    form = await request.form()
+    try:
+        quantities = {}
+        for key, value in form.items():
+            if not key.startswith("qty_"):
+                continue
+            item_id = int(key.removeprefix("qty_"))
+            amount = Decimal(str(value or "0"))
+            if amount > 0:
+                quantities[item_id] = amount
+        service.receive(
+            order_id,
+            quantities,
+            user.id,
+            str(form.get("notes") or "").strip() or None,
+        )
+    except (InvalidOperation, ValueError):
+        flash(request, "La cantidad recibida no es válida.", "error")
+    except DomainError as exc:
+        flash(request, _message(exc), "error")
+    else:
+        flash(request, "Recepción registrada.", "success")
     return RedirectResponse(
         f"/purchase-orders/{order_id}", status_code=status.HTTP_303_SEE_OTHER
     )

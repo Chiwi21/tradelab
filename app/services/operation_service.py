@@ -5,6 +5,8 @@ from app.constants import (
     OPERATION_STATUSES,
     OPERATION_STATUS_FLOW,
     OPERATION_TYPES,
+    PO_CANCELLED,
+    PO_RECEIVED,
     STATUS_DONE,
 )
 from app.repositories.protocols import OperationFilters, OperationReader, OperationWriter
@@ -231,6 +233,13 @@ class OperationService:
             if profile is None or profile.budget_status != BUDGET_APPROVED:
                 raise ValidationError(
                     ["El presupuesto debe estar aprobado antes de completar la operación."]
+                )
+            if any(
+                order.status not in (PO_RECEIVED, PO_CANCELLED)
+                for order in operation.purchase_orders
+            ):
+                raise ValidationError(
+                    ["Todas las órdenes de compra deben estar recibidas o canceladas."]
                 )
         try:
             # - guarda el cambio, pero no confirma

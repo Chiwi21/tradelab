@@ -9,6 +9,8 @@ from app.constants import (
     BUDGET_DRAFT,
     BUDGET_REJECTED,
     BUDGET_SUBMITTED,
+    PO_RECEIVED,
+    PO_SENT,
     STATUS_DONE,
     STATUS_IN_PROGRESS,
 )
@@ -164,6 +166,7 @@ class OperationClosureTests(unittest.TestCase):
             id=1,
             status=STATUS_IN_PROGRESS,
             trade_profile=SimpleNamespace(budget_status=BUDGET_DRAFT),
+            purchase_orders=[],
         )
         writer = FakeWriter()
         service = OperationService(FakeReader(operation), writer, FakeAudit())
@@ -172,6 +175,11 @@ class OperationClosureTests(unittest.TestCase):
         self.assertEqual(writer.commits, 0)
 
         operation.trade_profile.budget_status = BUDGET_APPROVED
+        operation.purchase_orders = [SimpleNamespace(status=PO_SENT)]
+        with self.assertRaises(ValidationError):
+            service.change_status(1, STATUS_DONE, actor_id=1)
+
+        operation.purchase_orders = [SimpleNamespace(status=PO_RECEIVED)]
         service.change_status(1, STATUS_DONE, actor_id=1)
         self.assertEqual(writer.commits, 1)
 

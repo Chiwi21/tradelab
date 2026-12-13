@@ -9,6 +9,8 @@ from app.constants import (
     BUDGET_DRAFT,
     PO_CANCELLED,
     PO_DRAFT,
+    PO_PARTIAL,
+    PO_RECEIVED,
     PO_SENT,
 )
 from app.services.errors import ValidationError
@@ -37,7 +39,15 @@ class FakeProcurementRepository:
             id=1,
             number="PO-00001",
             status=PO_DRAFT,
-            items=[SimpleNamespace(quantity=Decimal("1"))],
+            items=[
+                SimpleNamespace(
+                    id=1,
+                    description="Producto",
+                    quantity=Decimal("10"),
+                    received_quantity=Decimal("0"),
+                )
+            ],
+            receipts=[],
         )
         if commit:
             self.commits += 1
@@ -45,6 +55,15 @@ class FakeProcurementRepository:
 
     def change_status(self, order_id, new_status, actor_id, commit=True):
         self.order.status = new_status
+        return self.order
+
+    def receive(self, order_id, quantities, actor_id, notes, commit=True):
+        for item in self.order.items:
+            item.received_quantity += quantities.get(item.id, Decimal("0"))
+        if all(item.received_quantity >= item.quantity for item in self.order.items):
+            self.order.status = PO_RECEIVED
+        else:
+            self.order.status = PO_PARTIAL
         return self.order
 
     def commit(self):
@@ -119,6 +138,40 @@ class ProcurementServiceTests(unittest.TestCase):
         service.send(1, 2)
         with self.assertRaises(ValidationError):
             service.send(1, 2)
+
+    def test_partial_and_full_receipt(self):
+        service, repo, _ = self.service()
+        service.create_from_operation(1, "Proveedor", None, None, 2)
+        service.send(1, 2)
+        service.receive(1, {1: Decimal("4")}, 2)
+        self.assertEqual(repo.order.status, PO_PARTIAL)
+        self.assertEqual(repo.order.items[0].received_quantity, Decimal("4"))
+        service.receive(1, {1: Decimal("6")}, 2)
+        self.assertEqual(repo.order.status, PO_RECEIVED)
+        self.assertEqual(repo.order.items[0].received_quantity, Decimal("10"))
+
+    def test_receive_cannot_exceed_pending(self):
+        service, repo, _ = self.service()
+        service.create_from_operation(1, "Proveedor", None, None, 2)
+        service.send(1, 2)
+        with self.assertRaises(ValidationError):
+            service.receive(1, {1: Decimal("11")}, 2)
+        self.assertEqual(repo.order.status, PO_SENT)
+
+    def test_receive_requires_quantity(self):
+        service, repo, _ = self.service()
+        service.create_from_operation(1, "Proveedor", None, None, 2)
+        service.send(1, 2)
+        with self.assertRaises(ValidationError):
+            service.receive(1, {}, 2)
+
+    def test_cancel_with_receipts_fails(self):
+        service, repo, _ = self.service()
+        service.create_from_operation(1, "Proveedor", None, None, 2)
+        service.send(1, 2)
+        repo.order.receipts = [object()]
+        with self.assertRaises(ValidationError):
+            service.cancel(1, 2)
 
     def test_audit_failure_rolls_back(self):
         service, repo, _ = self.service(fail_audit=True)

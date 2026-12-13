@@ -44,6 +44,11 @@ class PurchaseOrder(Base):
         cascade="all, delete-orphan",
         order_by="PurchaseOrderItem.id",
     )
+    receipts: Mapped[list[GoodsReceipt]] = relationship(
+        back_populates="order",
+        cascade="all, delete-orphan",
+        order_by="GoodsReceipt.id",
+    )
 
     @property
     def pending_total(self) -> Decimal:
@@ -74,3 +79,42 @@ class PurchaseOrderItem(Base):
 
     order: Mapped[PurchaseOrder] = relationship(back_populates="items")
     product: Mapped["Product"] = relationship()
+
+
+class GoodsReceipt(Base):
+    __tablename__ = "goods_receipts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("purchase_orders.id", ondelete="CASCADE"), index=True
+    )
+    received_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    notes: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+    order: Mapped[PurchaseOrder] = relationship(back_populates="receipts")
+    items: Mapped[list[GoodsReceiptItem]] = relationship(
+        back_populates="receipt",
+        cascade="all, delete-orphan",
+        order_by="GoodsReceiptItem.id",
+    )
+
+
+class GoodsReceiptItem(Base):
+    __tablename__ = "goods_receipt_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    receipt_id: Mapped[int] = mapped_column(
+        ForeignKey("goods_receipts.id", ondelete="CASCADE"), index=True
+    )
+    order_item_id: Mapped[int] = mapped_column(
+        ForeignKey("purchase_order_items.id", ondelete="CASCADE"), index=True
+    )
+    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
+    condition: Mapped[str] = mapped_column(String(20), default="OK")
+    notes: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    receipt: Mapped[GoodsReceipt] = relationship(back_populates="items")
+    order_item: Mapped[PurchaseOrderItem] = relationship()

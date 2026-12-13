@@ -166,6 +166,14 @@ class PurchaseOrderRepository(Protocol):
         actor_id: int | None,
         commit: bool = True,
     ) -> PurchaseOrder: ...
+    def receive(
+        self,
+        order_id: int,
+        quantities: dict[int, Any],
+        actor_id: int | None,
+        notes: str | None,
+        commit: bool = True,
+    ) -> PurchaseOrder: ...
     def commit(self) -> None: ...
     def rollback(self) -> None: ...
 

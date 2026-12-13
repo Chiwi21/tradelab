@@ -6,9 +6,16 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.constants import PO_DRAFT, PO_SENT
+from app.constants import (
+    PO_DRAFT,
+    PO_PARTIAL,
+    PO_RECEIVED,
+    PO_SENT,
+)
 from app.core.costing import money
 from app.models import (
+    GoodsReceipt,
+    GoodsReceiptItem,
     Operation,
     OperationItem,
     PurchaseOrder,
@@ -38,6 +45,7 @@ class SqlAlchemyPurchaseOrderRepository:
                 selectinload(PurchaseOrder.items).joinedload(
                     PurchaseOrderItem.product
                 ),
+                selectinload(PurchaseOrder.receipts).selectinload(GoodsReceipt.items),
             )
             .where(PurchaseOrder.id == order_id)
         ).first()
@@ -115,6 +123,54 @@ class SqlAlchemyPurchaseOrderRepository:
         order.status = new_status
         if new_status == PO_SENT:
             order.sent_at = datetime.now()
+        if commit:
+            self.db.commit()
+            self.db.refresh(order)
+        else:
+            self.db.flush()
+        return order
+
+    def receive(
+        self,
+        order_id: int,
+        quantities: dict[int, Decimal],
+        actor_id: int | None,
+        notes: str | None,
+        commit: bool = True,
+    ) -> PurchaseOrder:
+        order = self.get(order_id)
+        if order is None:
+            raise ValueError("Orden de compra no encontrada.")
+        if not quantities:
+            raise ValueError("Registra al menos una cantidad recibida.")
+
+        receipt = GoodsReceipt(
+            order_id=order.id,
+            received_by_id=actor_id,
+            notes=notes,
+        )
+        self.db.add(receipt)
+        self.db.flush()
+
+        for item in order.items:
+            quantity = quantities.get(item.id, Decimal("0"))
+            if quantity <= 0:
+                continue
+            self.db.add(
+                GoodsReceiptItem(
+                    receipt_id=receipt.id,
+                    order_item_id=item.id,
+                    quantity=quantity,
+                )
+            )
+            item.received_quantity = (item.received_quantity or Decimal("0")) + quantity
+
+        received_all = all(
+            (item.received_quantity or Decimal("0")) >= item.quantity
+            for item in order.items
+        )
+        order.status = PO_RECEIVED if received_all else PO_PARTIAL
+
         if commit:
             self.db.commit()
             self.db.refresh(order)
