@@ -68,6 +68,9 @@ class Operation(Base):
     trade_profile: Mapped["OperationTradeProfile | None"] = relationship(
         back_populates="operation", uselist=False, cascade="all, delete-orphan"
     )
+    purchase_orders: Mapped[list["PurchaseOrder"]] = relationship(
+        back_populates="operation", cascade="all, delete-orphan"
+    )
     # - total calculado
     @property
     def product_subtotal(self) -> Decimal:

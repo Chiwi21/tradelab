@@ -172,6 +172,59 @@
         {% endif %}
     </section>
 
+    <section class="section" id="ordenes-compra">
+        <div class="section__header">
+            <h2 class="section__title">Órdenes de compra</h2>
+            <span class="section__meta">{{ purchase_orders|length }}</span>
+        </div>
+        {% if purchase_orders %}
+        <div class="table-wrapper">
+            <table class="table table--compact">
+                <thead>
+                    <tr>
+                        <th>Número</th>
+                        <th>Proveedor</th>
+                        <th>Estado</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in purchase_orders %}
+                    <tr>
+                        <td><a href="/purchase-orders/{{ order.id }}">{{ order.number }}</a></td>
+                        <td>{{ order.supplier_name }}</td>
+                        <td><span class="chip">{{ purchase_order_labels.get(order.status, order.status) }}</span></td>
+                        <td class="money">{{ symbol }} {{ order.total|money }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="muted">Todavía no hay órdenes de compra.</p>
+        {% endif %}
+
+        {% if can_manage and budget_status == 'APPROVED' and operation.items %}
+        <form class="form form--compact" method="post" action="/operations/{{ operation.id }}/purchase-orders">
+            <div class="form__col">
+                <label class="form__label" for="supplier_name">Proveedor</label>
+                <input class="form__input" id="supplier_name" name="supplier_name" maxlength="150" required>
+            </div>
+            <div class="form__col">
+                <label class="form__label" for="expected_date">Fecha esperada</label>
+                <input class="form__input" id="expected_date" name="expected_date" type="date">
+            </div>
+            <div class="form__col">
+                <label class="form__label" for="order_notes">Nota</label>
+                <input class="form__input" id="order_notes" name="notes" maxlength="300">
+            </div>
+            <button class="btn btn--primary btn--sm" type="submit">Crear orden desde productos</button>
+        </form>
+        {% elif can_manage %}
+        <p class="muted">El presupuesto debe estar aprobado y la operación debe tener productos.</p>
+        {% endif %}
+    </section>
+
     {% if operation.notes %}
     <section class="section section--note">
         <h2 class="section__title">Notas</h2>

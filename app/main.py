@@ -19,6 +19,7 @@ from app.routers import (
     operations,
     portal,
     planning,
+    procurement,
     budgets,
 )
 from app.templating import templates
@@ -95,6 +96,7 @@ app.include_router(dashboard.router)
 app.include_router(portal.router)
 app.include_router(operations.router)
 app.include_router(budget.router)
+app.include_router(procurement.router)
 app.include_router(planning.router)
 app.include_router(costs.router)
 app.include_router(budgets.router)

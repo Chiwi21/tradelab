@@ -6,6 +6,7 @@ from app.services.catalog_service import CatalogService
 from app.services.cost_service import CostService
 from app.services.dashboard_service import DashboardService
 from app.services.operation_service import OperationService
+from app.services.procurement_service import ProcurementService
 
 __all__ = [
     "AuditService",
@@ -14,4 +15,5 @@ __all__ = [
     "CostService",
     "DashboardService",
     "OperationService",
+    "ProcurementService",
 ]

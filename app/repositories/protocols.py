@@ -24,6 +24,8 @@ from app.models import (
     OperationTradeProfile,
     Port,
     Product,
+    PurchaseOrder,
+    PurchaseOrderItem,
     User,
 )
 from app.schemas import (
@@ -140,6 +142,30 @@ class BudgetRepository(Protocol):
         note: str | None,
         commit: bool = True,
     ) -> BudgetApproval: ...
+    def commit(self) -> None: ...
+    def rollback(self) -> None: ...
+
+
+class PurchaseOrderRepository(Protocol):
+    def get_operation(self, operation_id: int) -> Operation | None: ...
+    def get(self, order_id: int) -> PurchaseOrder | None: ...
+    def list_for_operation(self, operation_id: int) -> Sequence[PurchaseOrder]: ...
+    def create_from_operation(
+        self,
+        operation_id: int,
+        supplier_name: str,
+        expected_date: Any | None,
+        notes: str | None,
+        actor_id: int | None,
+        commit: bool = True,
+    ) -> PurchaseOrder: ...
+    def change_status(
+        self,
+        order_id: int,
+        new_status: str,
+        actor_id: int | None,
+        commit: bool = True,
+    ) -> PurchaseOrder: ...
     def commit(self) -> None: ...
     def rollback(self) -> None: ...
 

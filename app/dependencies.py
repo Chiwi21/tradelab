@@ -17,6 +17,7 @@ from app.repositories import (
     SqlAlchemyCostRepository,
     SqlAlchemyDashboardRepository,
     SqlAlchemyOperationRepository,
+    SqlAlchemyPurchaseOrderRepository,
 )
 from app.repositories.protocols import (
     AuditRepository,
@@ -26,6 +27,7 @@ from app.repositories.protocols import (
     DashboardRepository,
     OperationReader,
     OperationWriter,
+    PurchaseOrderRepository,
 )
 from app.services import (
     AuditService,
@@ -34,6 +36,7 @@ from app.services import (
     CostService,
     DashboardService,
     OperationService,
+    ProcurementService,
 )
 
 
@@ -94,6 +97,22 @@ def get_budget_service(
     audit: AuditService = Depends(get_audit_service),
 ) -> BudgetService:
     return BudgetService(repository, audit)
+
+
+# ---------------------------------------------------------------------------
+# Compras
+# ---------------------------------------------------------------------------
+def get_purchase_order_repository(
+    db: Session = Depends(get_db),
+) -> PurchaseOrderRepository:
+    return SqlAlchemyPurchaseOrderRepository(db)
+
+
+def get_procurement_service(
+    repository: PurchaseOrderRepository = Depends(get_purchase_order_repository),
+    audit: AuditService = Depends(get_audit_service),
+) -> ProcurementService:
+    return ProcurementService(repository, audit)
 
 
 # ---------------------------------------------------------------------------

@@ -11,13 +11,24 @@ from app.access import ensure_operation_access
 from app.database import get_db
 from app.dependencies import get_cost_service
 from app.flash import flash
-from app.models import User, OperationTradeProfile, FreightComparison, Operation
+from app.models import (
+    FreightComparison,
+    Operation,
+    OperationTradeProfile,
+    PurchaseOrder,
+    User,
+)
 from app.repositories.audit_repository import SqlAlchemyAuditRepository
 from app.security import require_login
 from app.services.cost_service import CostService
 from app.services.freight_conversion import DESCRIPTION_PREFIX, build_cost_lines
 from app.templating import templates
-from app.constants import BUDGET_DRAFT, BUDGET_STATUSES, ROLE_ADMIN
+from app.constants import (
+    BUDGET_DRAFT,
+    BUDGET_STATUSES,
+    PURCHASE_ORDER_STATUSES,
+    ROLE_ADMIN,
+)
 
 router = APIRouter(tags=['planificacion'])
 SCENARIO_FIELDS = ('name','mode','quantity','unit_price','budget','packages','weight_kg','length_cm','width_cm','height_cm',
@@ -73,6 +84,8 @@ def detail_context(db: Session, operation_id:int) -> dict:
         'budget_status':profile.budget_status if profile else BUDGET_DRAFT,
         'budget_labels':BUDGET_STATUSES,
         'budget_history':list(reversed(profile.budget_approvals[-5:])) if profile else [],
+        'purchase_orders':db.query(PurchaseOrder).filter_by(operation_id=operation_id).order_by(PurchaseOrder.id.desc()).all(),
+        'purchase_order_labels':PURCHASE_ORDER_STATUSES,
     }
 
 def defaults_for(profile:OperationTradeProfile | None) -> dict:

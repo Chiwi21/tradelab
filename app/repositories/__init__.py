@@ -6,6 +6,7 @@ from app.repositories.catalog_repository import SqlAlchemyCatalogRepository
 from app.repositories.cost_repository import SqlAlchemyCostRepository
 from app.repositories.dashboard_repository import SqlAlchemyDashboardRepository
 from app.repositories.operation_repository import SqlAlchemyOperationRepository
+from app.repositories.procurement_repository import SqlAlchemyPurchaseOrderRepository
 
 __all__ = [
     "SqlAlchemyAuditRepository",
@@ -14,4 +15,5 @@ __all__ = [
     "SqlAlchemyCostRepository",
     "SqlAlchemyDashboardRepository",
     "SqlAlchemyOperationRepository",
+    "SqlAlchemyPurchaseOrderRepository",
 ]

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Orden {{ order.number }} · International Trade{% endblock %}
+{% block body_class %}it-procurement-page{% endblock %}
+
+{% block content %}
+{% set symbol = order.currency.symbol if order.currency else (order.operation.currency.symbol if order.operation.currency else '$') %}
+<section class="page">
+    <div class="page__header">
+        <div>
+            <p class="page__eyebrow">Orden de compra · {{ order.number }}</p>
+            <h1 class="page__title">{{ order.supplier_name }}</h1>
+            <p class="page__subtitle">
+                Operación {{ order.operation.code }} ·
+                <span class="chip">{{ status_labels.get(order.status, order.status) }}</span>
+            </p>
+        </div>
+        <div class="page__actions">
+            <a class="btn btn--outline" href="/operations/{{ order.operation.id }}">Volver a la operación</a>
+        </div>
+    </div>
+
+    <dl class="detail detail--grid">
+        <div class="detail__item">
+            <dt class="detail__label">Proveedor</dt>
+            <dd class="detail__value">{{ order.supplier_name }}</dd>
+        </div>
+        <div class="detail__item">
+            <dt class="detail__label">Estado</dt>
+            <dd class="detail__value">{{ status_labels.get(order.status, order.status) }}</dd>
+        </div>
+        <div class="detail__item">
+            <dt class="detail__label">Fecha esperada</dt>
+            <dd class="detail__value">{{ order.expected_date|datefmt if order.expected_date else 'Sin fecha' }}</dd>
+        </div>
+        <div class="detail__item">
+            <dt class="detail__label">Creada</dt>
+            <dd class="detail__value">{{ order.created_at|datefmt('%Y-%m-%d %H:%M') }}</dd>
+        </div>
+    </dl>
+
+    <section class="section">
+        <h2 class="section__title">Líneas</h2>
+        <div class="table-wrapper">
+            <table class="table table--compact">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Cantidad</th>
+                        <th>Precio unitario</th>
+                        <th>Subtotal</th>
+                        <th>Recibido</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in order.items %}
+                    <tr>
+                        <td>{{ item.description or item.product.name }}</td>
+                        <td>{{ item.quantity|money }}</td>
+                        <td class="money">{{ symbol }} {{ item.unit_price|money }}</td>
+                        <td class="money">{{ symbol }} {{ item.subtotal|money }}</td>
+                        <td>{{ item.received_quantity|money }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="3">Total</th>
+                        <th class="money">{{ symbol }} {{ order.total|money }}</th>
+                        <th></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+
+    {% if can_manage and order.status in ('DRAFT', 'SENT') %}
+    <section class="section">
+        <h2 class="section__title">Acciones</h2>
+        <div class="page__actions">
+            {% if order.status == 'DRAFT' %}
+            <form method="post" action="/purchase-orders/{{ order.id }}/send">
+                <button class="btn btn--primary" type="submit">Enviar orden</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/purchase-orders/{{ order.id }}/cancel" onsubmit="return confirm('¿Cancelar esta orden?');">
+                <button class="btn btn--danger" type="submit">Cancelar orden</button>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+</section>
+{% endblock %}
