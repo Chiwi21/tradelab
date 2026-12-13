@@ -13,6 +13,7 @@ class CostService:
     def __init__(self, repository: CostRepository):
         self.repository = repository
 
+    # PATRON STRATEGY
     def calculate_amount(
         self,
         calculation_type: str,
@@ -22,6 +23,8 @@ class CostService:
     ) -> Decimal:
         calculator = CostCalculatorFactory.get(calculation_type)
         return calculator.calculate(base=base, quantity=quantity, rate=rate)
+
+    # --
 
     def list_scenarios(self, operation_id: int):
         return self.repository.list_by_operation(operation_id)

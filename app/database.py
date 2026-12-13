@@ -19,6 +19,11 @@ else:
     DATABASE_URL = f"sqlite:///{DATA_DIR / 'app.db'}"
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+
+# BASE DE DATOS
+# - engine: conexion
+# - pool_pre_ping: revisa conexiones muertas
+# - SessionLocal: sesion por peticion
 engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 
 if engine.dialect.name == "sqlite":
@@ -56,6 +61,9 @@ def session_scope() -> Session:
         db.close()
 
 
+# --
+
+
 def legacy_operations_table() -> bool:
     """True si la base todavía tiene el esquema antiguo de operaciones."""
     inspector = inspect(engine)
@@ -65,6 +73,7 @@ def legacy_operations_table() -> bool:
     return "product" in columns and "code" not in columns
 
 
+# MIGRACION
 def init_database() -> None:
     """Crea las tablas y verifica que no se esté usando el esquema anterior."""
     from app import models  # noqa: F401  (registra todos los modelos en Base.metadata)
@@ -74,7 +83,12 @@ def init_database() -> None:
             "Se detectó el esquema antiguo de operaciones. "
             "Ejecute primero: python migrate_legacy.py"
         )
+    # - crea tablas que faltan
     Base.metadata.create_all(bind=engine)
+    # - no altera las existentes
+
+
+# --
 
 
 def reset_database() -> None:

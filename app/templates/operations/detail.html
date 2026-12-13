@@ -136,6 +136,42 @@
         </article>
     </div>
 
+    <section class="section" id="presupuesto">
+        <div class="section__header">
+            <h2 class="section__title">Aprobación de presupuesto</h2>
+            <span class="chip">{{ budget_labels.get(budget_status, budget_status) }}</span>
+        </div>
+        {% if trade_profile %}
+        <p>Presupuesto declarado: <strong>$ {{ trade_profile.budget|money }}</strong></p>
+        {% if can_manage and budget_status in ('DRAFT', 'REJECTED') %}
+        <form class="form form--compact" method="post" action="/operations/{{ operation.id }}/budget/submit">
+            <input class="form__input" name="note" maxlength="300" placeholder="Nota (opcional)">
+            <button class="btn btn--primary btn--sm" type="submit">Enviar a aprobación</button>
+        </form>
+        {% elif is_admin and budget_status == 'SUBMITTED' %}
+        <div class="grid-2">
+            <form class="form form--compact" method="post" action="/operations/{{ operation.id }}/budget/approve">
+                <input class="form__input" name="note" maxlength="300" placeholder="Nota (opcional)">
+                <button class="btn btn--primary btn--sm" type="submit">Aprobar</button>
+            </form>
+            <form class="form form--compact" method="post" action="/operations/{{ operation.id }}/budget/reject">
+                <input class="form__input" name="note" maxlength="300" placeholder="Motivo del rechazo" required>
+                <button class="btn btn--danger btn--sm" type="submit">Rechazar</button>
+            </form>
+        </div>
+        {% endif %}
+        {% if budget_history %}
+        <ul class="muted">
+            {% for entry in budget_history %}
+            <li>{{ entry.created_at|datefmt('%Y-%m-%d %H:%M') }} — {{ budget_labels.get(entry.to_status, entry.to_status) }}{% if entry.note %}: {{ entry.note }}{% endif %}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% else %}
+        <p class="muted">Esta operación no tiene presupuesto declarado.</p>
+        {% endif %}
+    </section>
+
     {% if operation.notes %}
     <section class="section section--note">
         <h2 class="section__title">Notas</h2>

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
+# MODELO COSTOS
 class CostScenario(Base):
     __tablename__ = "cost_scenarios"
 
@@ -31,6 +32,7 @@ class CostScenario(Base):
         order_by="CostScenarioItem.sort_order",
     )
 
+    # - total calculado
     @property
     def total(self) -> Decimal:
         return sum((item.amount for item in self.items), Decimal("0"))
@@ -83,8 +85,12 @@ class CostScenarioItem(Base):
     rate: Mapped[Decimal] = mapped_column(Numeric(14, 4), default=0)
     quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=1)
     base_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    # - monto guardado
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
     sort_order: Mapped[int] = mapped_column(default=0)
 
     scenario: Mapped[CostScenario] = relationship(back_populates="items")
     concept: Mapped[CostConcept] = relationship(back_populates="scenario_items")
+
+
+# --

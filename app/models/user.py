@@ -13,7 +13,10 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True, index=True)
+    # PASSWORD HASH
+    # - bcrypt, nunca texto plano
     password_hash: Mapped[str] = mapped_column(String(255))
+    # --
     role: Mapped[str] = mapped_column(String(20))
     person_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     full_name: Mapped[str | None] = mapped_column(String(120), nullable=True)

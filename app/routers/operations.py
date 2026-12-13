@@ -190,6 +190,8 @@ def _get_for_user(service: OperationService, operation_id: int, user: User):
     return operation
 
 
+# FLUJO
+# - router: recibe HTTP, no escribe SQL
 @router.get("/operations")
 def list_operations(
     request: Request,
@@ -223,6 +225,9 @@ def list_operations(
             "is_admin": is_admin,
         },
     )
+
+
+# --
 
 
 @router.get("/operations/new")

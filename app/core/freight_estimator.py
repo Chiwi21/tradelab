@@ -6,6 +6,7 @@ from app.core.import_estimator import money, number, calculate_import_costs
 MODES = {'AIR': 'Aéreo', 'LCL': 'Marítimo consolidado (LCL)', 'FCL': 'Contenedor completo (FCL)'}
 
 
+# CORE FLETES
 def compare_freight(data: dict) -> dict:
     mode = data.get('mode', 'AIR')
     if mode not in MODES:
@@ -17,6 +18,7 @@ def compare_freight(data: dict) -> dict:
     gross_weight = packages * dimensions['weight_kg']
     cbm = packages * dimensions['length_cm'] * dimensions['width_cm'] * dimensions['height_cm'] / Decimal('1000000')
     volume_weight_air = cbm * Decimal('1000000') / Decimal('6000')  # divisor 6000 cm³/kg
+    # - formula por modalidad
     if mode == 'AIR':
         chargeable = max(gross_weight, volume_weight_air)
         unit = 'kg cobrable'
@@ -43,3 +45,6 @@ def compare_freight(data: dict) -> dict:
         'freight_rate':money(rate), 'transit_days':str(data.get('transit_days','') or ''), 'freight_surcharges':money(number(data.get('freight_surcharges') or '0', 'Recargos')),
     })
     return result
+
+
+# --

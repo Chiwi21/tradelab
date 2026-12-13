@@ -23,7 +23,9 @@ class Requirement:
     level: str = 'revisar'  # revisar o pendiente; sin falsos positivos de aprobación.
 
 
+# CORE REGLAS
 def diagnose(category: str, hs_code: str = '') -> list[Requirement]:
+    # - diagnostico preliminar
     results = [
         Requirement('SENAE', 'Confirmar subpartida arancelaria y controles previos',
                     'Consulta el Arancel Nacional en ECUAPASS. La categoría comercial no determina por sí sola aranceles o permisos.',
@@ -72,3 +74,6 @@ def diagnose(category: str, hs_code: str = '') -> list[Requirement]:
                     'Sin código arancelario validado no es posible determinar automáticamente la tasa de arancel ni el conjunto definitivo de permisos.',
                     'Pendiente de clasificación', 'https://mesadeservicios.aduana.gob.ec/arancel/', 'pendiente'))
     return results
+
+
+# --

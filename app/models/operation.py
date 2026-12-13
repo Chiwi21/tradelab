@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 
+# MODELO OPERACION
 class Operation(Base):
     __tablename__ = "operations"
 
@@ -52,6 +53,7 @@ class Operation(Base):
     currency: Mapped[Currency | None] = relationship(back_populates="operations")
     incoterm: Mapped[Incoterm | None] = relationship(back_populates="operations")
 
+    # - CASCADE: se borra con la operacion
     items: Mapped[list[OperationItem]] = relationship(
         back_populates="operation", cascade="all, delete-orphan"
     )
@@ -63,6 +65,10 @@ class Operation(Base):
     cost_scenarios: Mapped[list[CostScenario]] = relationship(
         back_populates="operation", cascade="all, delete-orphan"
     )
+    trade_profile: Mapped["OperationTradeProfile | None"] = relationship(
+        back_populates="operation", uselist=False, cascade="all, delete-orphan"
+    )
+    # - total calculado
     @property
     def product_subtotal(self) -> Decimal:
         return sum((item.subtotal for item in self.items), Decimal("0"))
@@ -89,6 +95,7 @@ class OperationItem(Base):
     operation_id: Mapped[int] = mapped_column(
         ForeignKey("operations.id", ondelete="CASCADE"), index=True
     )
+    # - RESTRICT: no deja borrar el producto
     product_id: Mapped[int] = mapped_column(
         ForeignKey("products.id", ondelete="RESTRICT"), index=True
     )
@@ -118,3 +125,6 @@ class OperationStatusHistory(Base):
 
     operation: Mapped[Operation] = relationship(back_populates="status_history")
     changed_by: Mapped[User | None] = relationship(back_populates="status_changes")
+
+
+# --

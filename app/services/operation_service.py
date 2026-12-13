@@ -1,12 +1,19 @@
 from __future__ import annotations
 
-from app.constants import OPERATION_STATUSES, OPERATION_STATUS_FLOW, OPERATION_TYPES
+from app.constants import (
+    BUDGET_APPROVED,
+    OPERATION_STATUSES,
+    OPERATION_STATUS_FLOW,
+    OPERATION_TYPES,
+    STATUS_DONE,
+)
 from app.repositories.protocols import OperationFilters, OperationReader, OperationWriter
 from app.schemas import OperationCreate, OperationItemCreate, OperationUpdate
 from app.services.audit_service import AuditService
 from app.services.errors import NotFoundError, ValidationError
 
 
+# PATRON REPOSITORY
 class OperationService:
     """Reglas de negocio de operaciones; depende de interfaces, no de SQLAlchemy."""
 
@@ -19,6 +26,8 @@ class OperationService:
         self.reader = reader
         self.writer = writer
         self.audit = audit
+
+    # --
 
     def list(self, filters: OperationFilters | None = None):
         return self.reader.list(filters)
@@ -195,6 +204,7 @@ class OperationService:
             self.writer.rollback()
             raise
 
+    # PATRON UNIT OF WORK
     def change_status(
         self,
         operation_id: int,
@@ -216,10 +226,18 @@ class OperationService:
                     f"a {OPERATION_STATUSES[new_status]}."
                 ]
             )
+        if new_status == STATUS_DONE:
+            profile = operation.trade_profile
+            if profile is None or profile.budget_status != BUDGET_APPROVED:
+                raise ValidationError(
+                    ["El presupuesto debe estar aprobado antes de completar la operación."]
+                )
         try:
+            # - guarda el cambio, pero no confirma
             updated = self.writer.change_status(
                 operation_id, new_status, actor_id, note, commit=False
             )
+            # - la auditoria entra en la misma transaccion
             self.audit.log(
                 actor_id,
                 "STATUS_CHANGE",
@@ -229,8 +247,12 @@ class OperationService:
                 commit=False,
             )
             if commit:
+                # - un solo commit para todo
                 self.writer.commit()
         except Exception:
+            # - si falla, no queda nada
             self.writer.rollback()
             raise
         return updated
+
+    # --

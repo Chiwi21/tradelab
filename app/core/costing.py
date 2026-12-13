@@ -17,6 +17,7 @@ def money(value: Decimal | int | float | str) -> Decimal:
     return Decimal(str(value)).quantize(MONEY_QUANT, rounding=ROUND_HALF_UP)
 
 
+# PATRON STRATEGY
 class CostCalculator(ABC):
     """Contrato común para todos los cálculos de una línea de costo."""
 
@@ -40,6 +41,10 @@ class PerUnitCostCalculator(CostCalculator):
         return money(quantity * rate)
 
 
+# --
+
+
+# PATRON FACTORY
 class CostCalculatorFactory:
     """Fábrica de estrategias; el servicio no conoce las clases concretas."""
 
@@ -56,3 +61,6 @@ class CostCalculatorFactory:
     @classmethod
     def register(cls, calculation_type: str, calculator: CostCalculator) -> None:
         cls._calculators[calculation_type] = calculator
+
+
+# --

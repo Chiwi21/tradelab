@@ -12,6 +12,7 @@ from app.routers import (
     activity,
     audit,
     auth,
+    budget,
     catalogs,
     costs,
     dashboard,
@@ -33,6 +34,8 @@ app = FastAPI(
     version="2.0.0",
 )
 
+# SESION
+# - cookie firmada con SECRET_KEY
 app.add_middleware(
     SessionMiddleware,
     secret_key=SECRET_KEY,
@@ -40,6 +43,7 @@ app.add_middleware(
     same_site="lax",
     https_only=(APP_ENV == "production"),
 )
+# --
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), name="static")
 
@@ -90,6 +94,7 @@ app.include_router(auth.router)
 app.include_router(dashboard.router)
 app.include_router(portal.router)
 app.include_router(operations.router)
+app.include_router(budget.router)
 app.include_router(planning.router)
 app.include_router(costs.router)
 app.include_router(budgets.router)

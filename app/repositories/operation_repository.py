@@ -24,6 +24,7 @@ from app.repositories.protocols import OperationFilters
 from app.schemas import OperationCreate, OperationItemCreate, OperationUpdate
 
 
+# PATRON REPOSITORY
 class SqlAlchemyOperationRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -55,8 +56,10 @@ class SqlAlchemyOperationRepository:
             .joinedload(CostScenarioItem.concept),
         )
 
+    # FILTRO Y ORDEN
     def list(self, filters: OperationFilters | None = None):
         stmt = select(Operation).options(*self._list_options())
+        # - filtro
         if filters:
             if filters.q:
                 like = f"%{filters.q.strip()}%"
@@ -76,8 +79,11 @@ class SqlAlchemyOperationRepository:
                 stmt = stmt.where(Operation.company_id == filters.company_id)
             if filters.user_id:
                 stmt = stmt.where(Operation.user_id == filters.user_id)
+        # - orden
         stmt = stmt.order_by(Operation.id.desc())
         return self.db.scalars(stmt).unique().all()
+
+    # --
 
     def get(self, operation_id: int) -> Operation | None:
         stmt = (
@@ -239,6 +245,7 @@ class SqlAlchemyOperationRepository:
         else:
             self.db.flush()
 
+    # PATRON REPOSITORY
     def change_status(
         self,
         operation_id: int,
@@ -258,6 +265,8 @@ class SqlAlchemyOperationRepository:
             else:
                 self.db.flush()
         return self.get(operation.id) or operation
+
+    # --
 
     def commit(self) -> None:
         self.db.commit()

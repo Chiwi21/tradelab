@@ -27,6 +27,8 @@ def check_production_settings() -> None:
         raise SystemExit("ADMIN_PASSWORD debe ser única y tener al menos 12 caracteres.")
 
 
+# GUARD DE ESQUEMA
+# - create_all no agrega columnas
 def ensure_schema_is_compatible() -> None:
     """Comprueba todas las columnas presentes antes de permitir create_all().
 
@@ -44,6 +46,7 @@ def ensure_schema_is_compatible() -> None:
         missing = sorted(required_columns - current_columns)
         if missing:
             mismatches.append(f"{table.name}: faltan columnas {', '.join(missing)}")
+    # - si faltan columnas, aborta el deploy
     if mismatches:
         details = "\n".join(" - " + entry for entry in mismatches[:20])
         raise SystemExit(
@@ -53,6 +56,9 @@ def ensure_schema_is_compatible() -> None:
             + "\nUtiliza una base de datos nueva para V3 o prepara una migración "
               "revisada y respaldada antes de conectar tus datos existentes."
         )
+
+
+# --
 
 
 def seed_reference_data(db) -> None:

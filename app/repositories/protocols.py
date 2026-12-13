@@ -13,6 +13,7 @@ from typing import Any, Protocol, Sequence
 from app.catalog_specs import CatalogSpec
 from app.models import (
     AuditLog,
+    BudgetApproval,
     Company,
     CostConcept,
     CostScenario,
@@ -20,6 +21,7 @@ from app.models import (
     Incoterm,
     Operation,
     OperationItem,
+    OperationTradeProfile,
     Port,
     Product,
     User,
@@ -48,6 +50,7 @@ class AuditFilters:
     entity: str = ""
 
 
+# PATRON REPOSITORY
 class OperationReader(Protocol):
     def list(self, filters: OperationFilters | None = None) -> Sequence[Operation]: ...
     def get(self, operation_id: int) -> Operation | None: ...
@@ -95,6 +98,9 @@ class OperationWriter(Protocol):
     def rollback(self) -> None: ...
 
 
+# --
+
+
 class CatalogRepository(Protocol):
     def list(self, spec: CatalogSpec, q: str = "") -> Sequence[Any]: ...
     def get(self, spec: CatalogSpec, entity_id: int) -> Any | None: ...
@@ -117,6 +123,25 @@ class CostRepository(Protocol):
     def select(self, scenario_id: int) -> CostScenario: ...
     def delete(self, scenario_id: int) -> None: ...
     def product_subtotal(self, operation_id: int) -> Any: ...
+
+
+class BudgetRepository(Protocol):
+    def get_profile_by_operation(
+        self, operation_id: int
+    ) -> OperationTradeProfile | None: ...
+    def current_status(self, profile_id: int) -> str: ...
+    def history(self, profile_id: int) -> Sequence[BudgetApproval]: ...
+    def add(
+        self,
+        profile_id: int,
+        from_status: str | None,
+        to_status: str,
+        actor_id: int | None,
+        note: str | None,
+        commit: bool = True,
+    ) -> BudgetApproval: ...
+    def commit(self) -> None: ...
+    def rollback(self) -> None: ...
 
 
 class AuditRepository(Protocol):

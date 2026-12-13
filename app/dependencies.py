@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.repositories import (
     SqlAlchemyAuditRepository,
+    SqlAlchemyBudgetRepository,
     SqlAlchemyCatalogRepository,
     SqlAlchemyCostRepository,
     SqlAlchemyDashboardRepository,
@@ -19,6 +20,7 @@ from app.repositories import (
 )
 from app.repositories.protocols import (
     AuditRepository,
+    BudgetRepository,
     CatalogRepository,
     CostRepository,
     DashboardRepository,
@@ -27,6 +29,7 @@ from app.repositories.protocols import (
 )
 from app.services import (
     AuditService,
+    BudgetService,
     CatalogService,
     CostService,
     DashboardService,
@@ -50,6 +53,7 @@ def get_audit_service(
 # ---------------------------------------------------------------------------
 # Operaciones
 # ---------------------------------------------------------------------------
+# PATRON REPOSITORY
 def get_operation_repository(db: Session = Depends(get_db)) -> SqlAlchemyOperationRepository:
     return SqlAlchemyOperationRepository(db)
 
@@ -73,6 +77,23 @@ def get_operation_service(
     audit: AuditService = Depends(get_audit_service),
 ) -> OperationService:
     return OperationService(reader, writer, audit)
+
+
+# --
+
+
+# ---------------------------------------------------------------------------
+# Presupuestos
+# ---------------------------------------------------------------------------
+def get_budget_repository(db: Session = Depends(get_db)) -> BudgetRepository:
+    return SqlAlchemyBudgetRepository(db)
+
+
+def get_budget_service(
+    repository: BudgetRepository = Depends(get_budget_repository),
+    audit: AuditService = Depends(get_audit_service),
+) -> BudgetService:
+    return BudgetService(repository, audit)
 
 
 # ---------------------------------------------------------------------------

@@ -21,6 +21,7 @@ def number(value, name: str, *, allow_zero=True) -> Decimal:
     return amount
 
 
+# CORE CALCULO
 def calculate_import_costs(data: dict[str, str]) -> dict:
     """Presupuesto en USD, supuesto FOB. IVA como desembolso, no costo definitivo."""
     qty = number(data.get('quantity', ''), 'Cantidad', allow_zero=False)
@@ -53,6 +54,7 @@ def calculate_import_costs(data: dict[str, str]) -> dict:
     else:
         insurance = money(insurance_basis * rates['insurance_pct'] / 100)
         insurance_source = 'Porcentaje sobre mercancía + gastos en origen + flete'
+    # - CIF, arancel, IVA
     cif = money(merchandise + origin_charges + freight + insurance)
     duty = money(cif * rates['duty_pct'] / 100)
     fodinfa = money(cif * rates['fodinfa_pct'] / 100)
@@ -77,3 +79,6 @@ def calculate_import_costs(data: dict[str, str]) -> dict:
         'budget_shortfall': money(max(Decimal(0), total - budget)),
         'budget_remaining': money(max(Decimal(0), budget - total)),
     }
+
+
+# --

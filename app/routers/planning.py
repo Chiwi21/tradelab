@@ -17,7 +17,7 @@ from app.security import require_login
 from app.services.cost_service import CostService
 from app.services.freight_conversion import DESCRIPTION_PREFIX, build_cost_lines
 from app.templating import templates
-from app.constants import ROLE_ADMIN
+from app.constants import BUDGET_DRAFT, BUDGET_STATUSES, ROLE_ADMIN
 
 router = APIRouter(tags=['planificacion'])
 SCENARIO_FIELDS = ('name','mode','quantity','unit_price','budget','packages','weight_kg','length_cm','width_cm','height_cm',
@@ -70,6 +70,9 @@ def detail_context(db: Session, operation_id:int) -> dict:
         'regulatory_checklist':diagnose(profile.category, profile.hs_code) if profile else diagnose('general'),
         'category_labels':CATEGORY_LABELS,
         'freight_comparison_count':db.query(FreightComparison).filter_by(operation_id=operation_id).count(),
+        'budget_status':profile.budget_status if profile else BUDGET_DRAFT,
+        'budget_labels':BUDGET_STATUSES,
+        'budget_history':list(reversed(profile.budget_approvals[-5:])) if profile else [],
     }
 
 def defaults_for(profile:OperationTradeProfile | None) -> dict:

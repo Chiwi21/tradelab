@@ -1,5 +1,17 @@
 """Modelos SQLAlchemy del portal International Trade."""
 
+# MAPA DE TABLAS
+# - operacion: operations, operation_items, operation_status_history
+# - costos: cost_scenarios, cost_scenario_items
+# - planificacion: operation_trade_profiles, freight_comparisons
+# - usuarios: users, companies
+# - catalogos: products, ports, currencies, incoterms, cost_concepts
+# - auditoria: audit_logs
+# - un valor por operacion: columna
+# - varios con historial: tabla
+# - calculado: propiedad
+# --
+
 from app.models.audit import AuditLog
 from app.models.catalog import (
     Category,
@@ -15,7 +27,7 @@ from app.models.costing import CostScenario, CostScenarioItem
 from app.models.operation import Operation, OperationItem, OperationStatusHistory
 from app.models.user import User
 from app.models.portal import SupportMessage, SupportTicket, UserEmail
-from app.models.planning import OperationTradeProfile, FreightComparison
+from app.models.planning import BudgetApproval, OperationTradeProfile, FreightComparison
 
 __all__ = [
     "AuditLog",
@@ -37,5 +49,6 @@ __all__ = [
     "SupportTicket",
     "SupportMessage",
     "OperationTradeProfile",
+    "BudgetApproval",
     "FreightComparison",
 ]
